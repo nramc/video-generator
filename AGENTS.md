@@ -4,13 +4,15 @@
 
 This repository is a local Python CLI that assembles images and video clips into a music-backed video. Run commands from the repository root: timeline entries and visual assets use paths relative to the current working directory.
 
-`cli.py` loads `video-generator.json`, merges an optional project config, applies command-line overrides, and calls `renderer.renderer.render_video`. The repository config provides the sample music, output settings, and beat-based timeline mode; during automatic generation, an empty title is derived from the media folder name.
+`cli.py` loads `video-generator.json`, merges an optional project config, applies command-line overrides, and calls `renderer.renderer.render_video`. The repository config provides the sample music, output settings, beat-based timeline mode, and default visual preset. The renderer presets are centralized in `renderer/styles.py`; during automatic generation, an empty title is derived from the media folder name.
 
 - A supplied `--timeline` JSON file is loaded and takes precedence over automatic generation. Entries use `{"type": "image", "file": "...", "duration": ...}` or `{"type": "video", "file": "...", "start": ..., "end": ...}`.
 - Automatic generation requires `--media`; it scans supported files and uses the configured timeline mode. `--auto-beat` and `--use-llm` override that mode for one run. The beat-based generator derives clip durations from grouped music beats, uses the first media item as an intro, then builds entries from the remaining images and videos.
 - The LLM mode uses the local Ollama `llama3` timeline generator, with beat durations as prompt context.
 
 The renderer turns timeline entries into MoviePy clips, normalizes them to the configured resolution with a blurred fill background, applies Ken Burns motion to images, crossfades clips, adds the title/subtitle overlay and end card, and trims or loops the music to fit. Timeline creation is in `timeline/`; clip composition and visual treatments are in `renderer/`; configuration loading, media discovery, video repair, and filename helpers are in `utils/`.
+
+Select one of the `cinematic`, `postcard`, `retro-film`, or `beat-pop` presets through the config `style` value or the `--style` CLI override. Keep the preset definitions centralized rather than adding style-specific branches across renderer functions.
 
 ## Setup and commands
 
@@ -43,7 +45,7 @@ Add `--use-llm` to use Ollama instead of beat-based timeline generation. `--auto
 There is no configured build or lint command. Run the focused config and CLI tests with:
 
 ```bash
-dev/bin/python -m unittest -v test_config test_cli
+dev/bin/python -m unittest -v test_config test_cli test_styles
 ```
 
 Run one test with:

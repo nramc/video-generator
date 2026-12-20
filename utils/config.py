@@ -12,6 +12,7 @@ DEFAULT_VALUES = {
     "resolution": [1280, 720],
     "fps": 24,
     "timeline_mode": "beat",
+    "style": "cinematic",
 }
 CONFIG_KEYS = set(DEFAULT_VALUES)
 PATH_KEYS = {"music", "output_dir"}
@@ -65,18 +66,32 @@ def _read_config(path):
 
 
 def _validate_config(config):
-    music = config["music"]
+    _validate_music(config["music"])
+    _validate_text_fields(config)
+    _validate_output_dir(config["output_dir"])
+    _validate_resolution(config["resolution"])
+    _validate_fps(config["fps"])
+    _validate_timeline_mode(config["timeline_mode"])
+    _validate_style(config["style"])
+
+
+def _validate_music(music):
     if music is not None and (not isinstance(music, str) or not music.strip()):
         raise ValueError("'music' must be a non-empty path or null")
 
+
+def _validate_text_fields(config):
     for key in ("title", "subtitle"):
         if not isinstance(config[key], str):
             raise ValueError(f"'{key}' must be a string")
 
-    if not isinstance(config["output_dir"], str) or not config["output_dir"].strip():
+
+def _validate_output_dir(output_dir):
+    if not isinstance(output_dir, str) or not output_dir.strip():
         raise ValueError("'output_dir' must be a non-empty path")
 
-    resolution = config["resolution"]
+
+def _validate_resolution(resolution):
     if (
         not isinstance(resolution, (list, tuple))
         or len(resolution) != 2
@@ -84,7 +99,8 @@ def _validate_config(config):
     ):
         raise ValueError("'resolution' must contain two positive integers")
 
-    fps = config["fps"]
+
+def _validate_fps(fps):
     if (
         isinstance(fps, bool)
         or not isinstance(fps, (int, float))
@@ -93,8 +109,15 @@ def _validate_config(config):
     ):
         raise ValueError("'fps' must be a positive number")
 
-    if not isinstance(config["timeline_mode"], str) or config["timeline_mode"] not in {
+
+def _validate_timeline_mode(timeline_mode):
+    if not isinstance(timeline_mode, str) or timeline_mode not in {
         "beat",
         "llm",
     }:
         raise ValueError("'timeline_mode' must be 'beat' or 'llm'")
+
+
+def _validate_style(style):
+    if not isinstance(style, str) or not style.strip():
+        raise ValueError("'style' must be a non-empty string")

@@ -42,6 +42,7 @@ class LoadConfigTests(unittest.TestCase):
             self.assertEqual(config["title"], "Trip")
             self.assertEqual(config["resolution"], (1280, 720))
             self.assertEqual(config["timeline_mode"], "beat")
+            self.assertEqual(config["style"], "cinematic")
 
     def test_unknown_options_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary_directory:

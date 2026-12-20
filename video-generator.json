@@ -5,5 +5,6 @@
   "output_dir": "output",
   "resolution": [1280, 720],
   "fps": 24,
-  "timeline_mode": "beat"
+  "timeline_mode": "beat",
+  "style": "cinematic"
 }

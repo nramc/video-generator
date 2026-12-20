@@ -1,32 +1,35 @@
 from moviepy import CompositeVideoClip, ImageClip
+from pathlib import Path
+
 from PIL import Image, ImageDraw, ImageFont
 import numpy as np
 
 from renderer.animation import animate_card
+from renderer.styles import DEFAULT_STYLE
 
 
-def add_title_overlay(clip, title, subtitle=None, duration=5):
+FONT_DIRECTORY = Path(__file__).resolve().parents[1] / "assets/fonts/dejavu-sans"
+
+
+def add_title_overlay(clip, title, subtitle=None, duration=5, style=DEFAULT_STYLE):
     w, h = clip.size
 
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    # ✅ fonts
     title_font = ImageFont.truetype(
-        "assets/fonts/dejavu-sans/DejaVuSans-Bold.ttf",
-        int(h * 0.06)
+        str(FONT_DIRECTORY / style.title_font),
+        int(h * style.title_size),
     )
     subtitle_font = ImageFont.truetype(
-        "assets/fonts/dejavu-sans/DejaVuSans-Bold.ttf",
-        int(h * 0.035)
+        str(FONT_DIRECTORY / style.subtitle_font),
+        int(h * style.subtitle_size),
     )
 
-    # ✅ measure title
     t_bbox = draw.textbbox((0, 0), title, font=title_font)
     t_w = t_bbox[2] - t_bbox[0]
     t_h = t_bbox[3] - t_bbox[1]
 
-    # ✅ measure subtitle
     if subtitle:
         s_bbox = draw.textbbox((0, 0), subtitle, font=subtitle_font)
         s_w = s_bbox[2] - s_bbox[0]
@@ -39,61 +42,58 @@ def add_title_overlay(clip, title, subtitle=None, duration=5):
     total_h = t_h + (s_h + 10 if subtitle else 0)
 
     x = (w - max_w) // 2
-    y = int(h * 0.70)
-
-    padding = 25
-
-    # ✅ background (your theme color)
-    #draw.rectangle([x - padding, y - padding, x + max_w + padding, y + total_h + padding ], fill=(52, 89, 230, 200))
-
-    # shadow (depth)
-    draw.rounded_rectangle(
-        [
-            x - padding + 4,
-            y - padding + 4,
-            x + max_w + padding + 4,
-            y + total_h + padding + 4
-        ],
-        radius=20,
-        fill=(0, 0, 0, 100)
+    y = int(h * style.title_position)
+    padding = max(8, int(h * style.card_padding))
+    radius = max(0, int(h * style.card_radius))
+    card_bounds = (
+        x - padding,
+        y - padding,
+        x + max_w + padding,
+        y + total_h + padding,
     )
 
-    # main card
-    draw.rounded_rectangle(
-        [
-            x - padding,
-            y - padding,
-            x + max_w + padding,
-            y + total_h + padding
-        ],
-        radius=20,
-        fill=(52, 89, 230, 255)
-    )
+    if style.card_color is not None:
+        if style.card_shadow is not None:
+            shadow_offset = max(2, int(h * 0.006))
+            draw.rounded_rectangle(
+                tuple(coordinate + shadow_offset for coordinate in card_bounds),
+                radius=radius,
+                fill=style.card_shadow,
+            )
+        draw.rounded_rectangle(
+            card_bounds,
+            radius=radius,
+            fill=style.card_color,
+            outline=style.card_outline,
+            width=max(1, int(h * 0.003)),
+        )
 
-    # subtle glow outline
-    draw.rounded_rectangle(
-        [x - padding, y - padding, x + max_w + padding, y + total_h + padding],
-        radius=20,
-        outline=(120, 160, 255, 80),
-        width=2
-    )
-
-
-    # ✅ TITLE (white + shadow)
     tx = (w - t_w) // 2
-    draw.text((tx + 2, y + 2), title, font=title_font, fill=(0, 0, 0, 150))
-    draw.text((tx, y), title, font=title_font, fill=(255, 255, 255, 255))
+    shadow_offset = max(1, int(h * 0.003))
+    if style.text_shadow is not None:
+        draw.text(
+            (tx + shadow_offset, y + shadow_offset),
+            title,
+            font=title_font,
+            fill=style.text_shadow,
+        )
+    draw.text((tx, y), title, font=title_font, fill=style.title_color)
 
-    # ✅ SUBTITLE
     if subtitle:
         sy = y + t_h + 10
         sx = (w - s_w) // 2
 
-        draw.text((sx + 2, sy + 2), subtitle, font=subtitle_font, fill=(0, 0, 0, 120))
-        draw.text((sx, sy), subtitle, font=subtitle_font, fill=(235, 235, 235, 255))
+        if style.text_shadow is not None:
+            draw.text(
+                (sx + shadow_offset, sy + shadow_offset),
+                subtitle,
+                font=subtitle_font,
+                fill=style.text_shadow,
+            )
+        draw.text((sx, sy), subtitle, font=subtitle_font, fill=style.subtitle_color)
 
     txt_clip = ImageClip(np.array(img)).with_duration(duration)
 
-    animated = animate_card(txt_clip, duration=0.8)
+    animated = animate_card(txt_clip, duration=style.title_animation_duration)
 
     return CompositeVideoClip([clip, animated])

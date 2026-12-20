@@ -26,6 +26,7 @@ class CliConfigTests(unittest.TestCase):
         self.assertEqual(render_video.call_args.args[3], "trip")
         self.assertEqual(render_video.call_args.kwargs["resolution"], (1280, 720))
         self.assertEqual(render_video.call_args.kwargs["fps"], 24)
+        self.assertEqual(render_video.call_args.kwargs["style"].name, "cinematic")
 
     @patch("cli.render_video")
     @patch("cli.generate_timeline_using_beats", return_value=[])
@@ -51,6 +52,8 @@ class CliConfigTests(unittest.TestCase):
                     "640x480",
                     "--fps",
                     "30",
+                    "--style",
+                    "beat-pop",
                 ]
             )
 
@@ -59,6 +62,7 @@ class CliConfigTests(unittest.TestCase):
         self.assertEqual(render_video.call_args.args[3], "Custom title")
         self.assertEqual(render_video.call_args.kwargs["resolution"], (640, 480))
         self.assertEqual(render_video.call_args.kwargs["fps"], 30)
+        self.assertEqual(render_video.call_args.kwargs["style"].name, "beat-pop")
 
 
 if __name__ == "__main__":

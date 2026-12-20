@@ -3,6 +3,7 @@ import math
 from pathlib import Path
 
 from renderer.renderer import render_video
+from renderer.styles import STYLE_NAMES, get_style
 from timeline.beats_timeline_generator import generate_timeline_using_beats
 from timeline.llm_timeline_generator import generate_timeline_using_llm
 from timeline.timeline_builder import load_timeline
@@ -51,6 +52,7 @@ def create_parser():
     parser.add_argument("--subtitle", help="Subtitle shown at the start (overrides config)")
     parser.add_argument("--resolution", type=parse_resolution, help="Output size as WIDTHxHEIGHT")
     parser.add_argument("--fps", type=parse_fps, help="Output frame rate")
+    parser.add_argument("--style", choices=STYLE_NAMES, help="Visual style preset")
 
     return parser
 
@@ -63,6 +65,7 @@ def apply_cli_overrides(config, args):
         "subtitle": args.subtitle,
         "resolution": args.resolution,
         "fps": args.fps,
+        "style": args.style,
     }
 
     for key, value in overrides.items():
@@ -89,7 +92,12 @@ def load_runtime_config(args, parser):
     if not music_path.is_file():
         parser.error(f"Music file not found: {music_path}")
 
-    return config, music_path
+    try:
+        style = get_style(config["style"])
+    except ValueError as error:
+        parser.error(str(error))
+
+    return config, music_path, style
 
 
 def resolve_output_paths(args, config):
@@ -158,7 +166,7 @@ def resolve_title(config, args):
 def main(argv=None):
     parser = create_parser()
     args = parser.parse_args(argv)
-    config, music_path = load_runtime_config(args, parser)
+    config, music_path, style = load_runtime_config(args, parser)
     output_dir, output_path = resolve_output_paths(args, config)
     timeline = load_or_generate_timeline(args, config, music_path, output_dir, parser)
 
@@ -175,6 +183,7 @@ def main(argv=None):
         subtitle,
         resolution=config["resolution"],
         fps=config["fps"],
+        style=style,
     )
     print(f"✅ Video saved to {output_path}")
 

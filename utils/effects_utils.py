@@ -1,4 +1,8 @@
 
+from PIL import Image, ImageEnhance
+import numpy as np
+
+
 def ken_burns_zoom(clip, zoom_factor=1.1):
     """
     Applies a slow zoom-in effect.
@@ -14,9 +18,6 @@ def ken_burns_zoom(clip, zoom_factor=1.1):
 def ken_burns_effect(clip, zoom_factor=1.1):
     duration = clip.duration
     w, h = clip.size
-
-    from PIL import Image
-    import numpy as np
 
     original_frame = clip.get_frame(0)
 
@@ -40,3 +41,31 @@ def ken_burns_effect(clip, zoom_factor=1.1):
         return np.array(img)
 
     return clip.with_updated_frame_function(frame_func)
+
+
+def apply_color_grade(clip, style):
+    if (
+        style.tint_strength == 0
+        and style.saturation == 1
+        and style.contrast == 1
+    ):
+        return clip
+
+    def grade_frame(t):
+        image = Image.fromarray(clip.get_frame(t))
+        alpha = image.getchannel("A") if image.mode == "RGBA" else None
+        image = image.convert("RGB")
+
+        if style.saturation != 1:
+            image = ImageEnhance.Color(image).enhance(style.saturation)
+        if style.contrast != 1:
+            image = ImageEnhance.Contrast(image).enhance(style.contrast)
+        if style.tint_color is not None and style.tint_strength > 0:
+            tint = Image.new("RGB", image.size, style.tint_color)
+            image = Image.blend(image, tint, style.tint_strength)
+
+        if alpha is not None:
+            image.putalpha(alpha)
+        return np.array(image)
+
+    return clip.with_updated_frame_function(grade_frame)
