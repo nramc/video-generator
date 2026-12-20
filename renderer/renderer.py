@@ -5,49 +5,57 @@ from renderer.caption import add_title_overlay
 from renderer.clip_normalizer import normalize_clip
 from renderer.image_loader import load_image_clip
 from renderer.journey_end_card import get_end_card
-from utils.effects_utils import ken_burns_effect
+from renderer.styles import DEFAULT_STYLE
+from utils.effects_utils import apply_color_grade, ken_burns_effect
 from moviepy.audio.fx import AudioLoop
 
 
-
-def render_video(timeline, music_path, output_path, title=None, subtitle=None):
+def render_video(
+    timeline,
+    music_path,
+    output_path,
+    title=None,
+    subtitle=None,
+    resolution=(1280, 720),
+    fps=24,
+    style=DEFAULT_STYLE,
+):
     clips = []
 
-    for i, item in enumerate(timeline):
-
+    for item in timeline:
         if item["type"] == "image":
-            clip = load_image_clip(item["file"],duration=max(2, item["duration"]))
+            clip = load_image_clip(item["file"], duration=max(2, item["duration"]))
 
         elif item["type"] == "video":
             clip = safe_subclip(item["file"], item.get("start", 0), item.get("end"))
         else:
             continue
-        
-        clip = normalize_clip(clip)
-        # Apply Ken Burns ONLY to images
+
+        clip = apply_color_grade(clip, style)
+        clip = normalize_clip(clip, resolution=resolution, style=style)
         if item["type"] == "image":
-            clip = ken_burns_effect(clip)
+            clip = ken_burns_effect(clip, zoom_factor=style.zoom_factor)
 
         clips.append(clip)
 
-     # ✅ FINAL END CARD
-    end_card = get_end_card()
+    end_card = get_end_card(resolution=resolution, style=style)
     clips.append(end_card)
 
-    # Add transitions between clips
-    clips = [clips[0]] + [clip.with_effects([CrossFadeIn(1)]) for clip in clips[1:]]
+    if style.transition == "crossfade":
+        clips = [
+            clips[0],
+            *(
+                clip.with_effects([CrossFadeIn(style.transition_duration)])
+                for clip in clips[1:]
+            ),
+        ]
 
     composed_video = concatenate_videoclips(clips, method="compose")
-
-    # Apply title/subtitle overlay
-    video = add_title_overlay(composed_video, title, subtitle)
-
-
-    # Add audio
+    video = add_title_overlay(composed_video, title, subtitle, style=style)
     audio = get_audio_clip(music_path, video.duration)
     final = video.with_audio(audio)
 
-    final.write_videofile(output_path, fps=24)
+    final.write_videofile(output_path, fps=fps, audio_codec="aac")
 
 
 
