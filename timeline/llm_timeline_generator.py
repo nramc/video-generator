@@ -6,8 +6,7 @@ from timeline.beat_detector import generate_duration_using_beats
 from utils.date_utils import get_file_name_with_date
 
 
-def generate_timeline_using_llm(media_files, music_file):
-    output_dir = "output"
+def generate_timeline_using_llm(media_files, music_file, output_dir="output"):
     os.makedirs(output_dir, exist_ok=True)
     files_str = "\n".join(media_files)
     durations = generate_duration_using_beats(music_file)

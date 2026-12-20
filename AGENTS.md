@@ -4,13 +4,13 @@
 
 This repository is a local Python CLI that assembles images and video clips into a music-backed video. Run commands from the repository root: timeline entries and visual assets use paths relative to the current working directory.
 
-`cli.py` selects a timeline source and calls `renderer.renderer.render_video`:
+`cli.py` loads `video-generator.json`, merges an optional project config, applies command-line overrides, and calls `renderer.renderer.render_video`. The repository config provides the sample music, output settings, and beat-based timeline mode; during automatic generation, an empty title is derived from the media folder name.
 
 - A supplied `--timeline` JSON file is loaded and takes precedence over automatic generation. Entries use `{"type": "image", "file": "...", "duration": ...}` or `{"type": "video", "file": "...", "start": ..., "end": ...}`.
-- `--auto-beat` scans supported media under `--media`. The beat-based generator derives clip durations from grouped music beats, uses the first media item as an intro, then builds entries from the remaining images and videos.
-- Adding `--use-llm` selects the local Ollama `llama3` timeline generator instead. It uses beat durations as prompt context and saves the generated timeline under `output/`.
+- Automatic generation requires `--media`; it scans supported files and uses the configured timeline mode. `--auto-beat` and `--use-llm` override that mode for one run. The beat-based generator derives clip durations from grouped music beats, uses the first media item as an intro, then builds entries from the remaining images and videos.
+- The LLM mode uses the local Ollama `llama3` timeline generator, with beat durations as prompt context.
 
-The renderer turns timeline entries into MoviePy clips, normalizes them to 1280x720 with a blurred fill background, applies Ken Burns motion to images, crossfades clips, adds the title/subtitle overlay and end card, and trims or loops the music to fit. Timeline creation is in `timeline/`; clip composition and visual treatments are in `renderer/`; media discovery, video repair, and filename helpers are in `utils/`.
+The renderer turns timeline entries into MoviePy clips, normalizes them to the configured resolution with a blurred fill background, applies Ken Burns motion to images, crossfades clips, adds the title/subtitle overlay and end card, and trims or loops the music to fit. Timeline creation is in `timeline/`; clip composition and visual treatments are in `renderer/`; configuration loading, media discovery, video repair, and filename helpers are in `utils/`.
 
 ## Setup and commands
 
@@ -27,26 +27,38 @@ On macOS, the README also suggests `export DYLD_FALLBACK_LIBRARY_PATH=/opt/homeb
 Run a supplied timeline:
 
 ```bash
-python cli.py --timeline timeline.json --music assets/musics/music.mp3 \
-  --title="My First Automated Journey" --subtitle="Native Place: 19.01.2025"
+python cli.py --timeline timeline.json
 ```
 
-Generate a timeline from detected beats:
+Generate a video with the repository defaults:
 
 ```bash
-python cli.py --auto-beat --media assets --music assets/musics/music.mp3 \
-  --title="My First Automated Journey" --subtitle="Native Place: 19.01.2025"
+python cli.py --media assets
 ```
 
-Add `--use-llm` to the latter command to use Ollama. `--output` overrides the generated video path. Ensure the `output/` directory exists when using the beat-based generator or the default output path; the renderer and beat generator do not create it.
+Use `--config PATH` to layer project settings over `video-generator.json`; only keys present in that file override the repository defaults. Explicit CLI flags override both config files for that run. Config paths are relative to their own config file; command-line paths are relative to the current working directory. `--music`, `--title`, `--subtitle`, `--output`, `--output-dir`, `--resolution WIDTHxHEIGHT`, and `--fps` can be overridden independently. The output directory is created automatically.
 
-There is no configured build, lint, or unit-test runner. The repository's standalone beat-detection script can be run with:
+Add `--use-llm` to use Ollama instead of beat-based timeline generation. `--auto-beat` explicitly selects beat-based generation. The manual `--timeline` option remains available without a media folder.
+
+There is no configured build or lint command. Run the focused config and CLI tests with:
+
+```bash
+dev/bin/python -m unittest -v test_config test_cli
+```
+
+Run one test with:
+
+```bash
+dev/bin/python -m unittest -v test_config.LoadConfigTests.test_invalid_resolution_is_rejected
+```
+
+The standalone beat-detection script can also be run with:
 
 ```bash
 python test_it.py
 ```
 
-It analyzes `assets/musics/music.mp3` and prints sample beat-derived durations; it does not provide individually selectable test cases.
+It analyzes `assets/musics/music.mp3` and prints sample beat-derived durations.
 
 ## Repository-specific conventions
 

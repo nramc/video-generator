@@ -1,53 +1,182 @@
 import argparse
+import math
+from pathlib import Path
 
 from renderer.renderer import render_video
 from timeline.beats_timeline_generator import generate_timeline_using_beats
 from timeline.llm_timeline_generator import generate_timeline_using_llm
 from timeline.timeline_builder import load_timeline
 from utils.date_utils import get_file_name_with_date
+from utils.config import load_config
 from utils.media_loader import load_media_files
 
 
-def main():
+def parse_resolution(value):
+    try:
+        width, height = value.lower().split("x", 1)
+        resolution = (int(width), int(height))
+    except (AttributeError, ValueError):
+        raise argparse.ArgumentTypeError("resolution must be formatted as WIDTHxHEIGHT")
+
+    if any(dimension <= 0 for dimension in resolution):
+        raise argparse.ArgumentTypeError("resolution dimensions must be positive")
+
+    return resolution
+
+
+def parse_fps(value):
+    try:
+        fps = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("FPS must be a positive number")
+
+    if not math.isfinite(fps) or fps <= 0:
+        raise argparse.ArgumentTypeError("FPS must be a positive number")
+
+    return fps
+
+
+def create_parser():
     parser = argparse.ArgumentParser(description="Local Video Generator CLI")
 
-    parser.add_argument("--music", required=True, help="Path to music file")
-    parser.add_argument("--media",help="Path to folder containing images/videos",required=False)
-
-    
-    parser.add_argument("--output", default="output/"+get_file_name_with_date("output.mp4"), help="Path to output video")
-
+    parser.add_argument("--config", help="Project JSON config to layer over video-generator.json")
+    parser.add_argument("--music", help="Path to music file (overrides config)")
+    parser.add_argument("--media", help="Path to folder containing images/videos")
+    parser.add_argument("--output", help="Path to output video")
+    parser.add_argument("--output-dir", help="Directory for generated output files (overrides config)")
     parser.add_argument("--timeline", help="Path to timeline.json")
-    parser.add_argument("--use-llm", action="store_true", help="Generate timeline via LLM")
-    parser.add_argument("--auto-beat", action="store_true", help="Generate timeline via auto beat detection")
+    parser.add_argument("--use-llm", action="store_true", help="Use the local LLM timeline generator")
+    parser.add_argument("--auto-beat", action="store_true", help="Use beat-based timeline generation")
+    parser.add_argument("--title", help="Title shown at the start (overrides config)")
+    parser.add_argument("--subtitle", help="Subtitle shown at the start (overrides config)")
+    parser.add_argument("--resolution", type=parse_resolution, help="Output size as WIDTHxHEIGHT")
+    parser.add_argument("--fps", type=parse_fps, help="Output frame rate")
 
-    parser.add_argument("--title", help="Title to show on first clip", required=True)
-    parser.add_argument("--subtitle", help="Subtitle to show on first clip", required=False)
+    return parser
 
 
-    args = parser.parse_args()
+def apply_cli_overrides(config, args):
+    overrides = {
+        "music": args.music,
+        "output_dir": args.output_dir,
+        "title": args.title,
+        "subtitle": args.subtitle,
+        "resolution": args.resolution,
+        "fps": args.fps,
+    }
 
-    timeline = None
-    
+    for key, value in overrides.items():
+        if value is None:
+            continue
+        if key in {"music", "output_dir"}:
+            value = str(Path(value).expanduser().resolve())
+        config[key] = value
+
+    return config
+
+
+def load_runtime_config(args, parser):
+    try:
+        config = load_config(args.config)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+
+    config = apply_cli_overrides(config, args)
+    if not config["music"]:
+        parser.error("Music is required; set it in a config file or pass --music")
+
+    music_path = Path(config["music"])
+    if not music_path.is_file():
+        parser.error(f"Music file not found: {music_path}")
+
+    return config, music_path
+
+
+def resolve_output_paths(args, config):
+    output_dir = Path(config["output_dir"])
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path = (
+        Path(args.output).expanduser().resolve()
+        if args.output
+        else output_dir / get_file_name_with_date("output.mp4")
+    )
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    return output_dir, output_path
+
+
+def load_media_from_args(media_arg, parser):
+    if not media_arg:
+        parser.error("--media is required when generating a timeline")
+
+    media_path = Path(media_arg).expanduser().resolve()
+    if not media_path.is_dir():
+        parser.error(f"Media directory not found: {media_path}")
+
+    media_files = load_media_files(str(media_path))
+    if not media_files:
+        parser.error(f"No supported media files found in: {media_path}")
+
+    return media_files
+
+
+def resolve_timeline_mode(args, config):
+    if args.use_llm:
+        return "llm"
+    if args.auto_beat:
+        return "beat"
+    return config["timeline_mode"]
+
+
+def load_or_generate_timeline(args, config, music_path, output_dir, parser):
     if args.timeline:
-        timeline_path = args.timeline
-        timeline = load_timeline(timeline_path)
-    elif args.auto_beat:
-        if not args.media:
-            raise ValueError("❌ Please provide --media folder")
-        
-        media_files = load_media_files(args.media)
-        print(f"✅ Found {len(media_files)} media files")
+        return load_timeline(args.timeline)
 
-        if args.use_llm:
-            timeline = generate_timeline_using_llm(media_files, args.music)
-        else:
-            timeline = generate_timeline_using_beats(media_files, args.music)
+    media_files = load_media_from_args(args.media, parser)
+    print(f"✅ Found {len(media_files)} media files")
+
+    generators = {
+        "beat": generate_timeline_using_beats,
+        "llm": generate_timeline_using_llm,
+    }
+    generator = generators[resolve_timeline_mode(args, config)]
+    return generator(media_files, str(music_path), output_dir=str(output_dir))
+
+
+def resolve_title(config, args):
+    title = config["title"].strip()
+    if title:
+        return title
+
+    if args.media:
+        title = Path(args.media).name
+    else:
+        title = Path(args.timeline).stem
+
+    return title or "Video"
+
+
+def main(argv=None):
+    parser = create_parser()
+    args = parser.parse_args(argv)
+    config, music_path = load_runtime_config(args, parser)
+    output_dir, output_path = resolve_output_paths(args, config)
+    timeline = load_or_generate_timeline(args, config, music_path, output_dir, parser)
 
     if timeline is None:
-        raise ValueError("❌ No timeline provided. Use --timeline, --use-llm or --auto-beat")
-    
-    render_video(timeline, args.music, args.output, args.title, args.subtitle)
+        parser.error("Timeline generation did not return a timeline")
+
+    title = resolve_title(config, args)
+    subtitle = config["subtitle"].strip() or None
+    render_video(
+        timeline,
+        str(music_path),
+        str(output_path),
+        title,
+        subtitle,
+        resolution=config["resolution"],
+        fps=config["fps"],
+    )
+    print(f"✅ Video saved to {output_path}")
 
 if __name__ == "__main__":
     main()

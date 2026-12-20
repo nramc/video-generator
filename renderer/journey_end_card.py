@@ -5,7 +5,7 @@ from renderer.image_loader import load_image_clip
 from moviepy.video.fx import FadeIn, FadeOut, Resize
 
 
-def get_end_card():
+def get_end_card(resolution=(1280, 720)):
     duration = 5.0
 
     # Base image
@@ -13,7 +13,7 @@ def get_end_card():
     
     clip = clip.with_effects([Resize(lambda t: 1 + 0.05 * smoothstep(t / duration))])
 
-    clip = normalize_clip(clip)
+    clip = normalize_clip(clip, resolution=resolution)
 
     # ✅ Slight vignette overlay (professional look)
     vignette = ColorClip(size=clip.size, color=(0, 0, 0), duration=duration)

@@ -10,7 +10,15 @@ from moviepy.audio.fx import AudioLoop
 
 
 
-def render_video(timeline, music_path, output_path, title=None, subtitle=None):
+def render_video(
+    timeline,
+    music_path,
+    output_path,
+    title=None,
+    subtitle=None,
+    resolution=(1280, 720),
+    fps=24,
+):
     clips = []
 
     for i, item in enumerate(timeline):
@@ -23,7 +31,7 @@ def render_video(timeline, music_path, output_path, title=None, subtitle=None):
         else:
             continue
         
-        clip = normalize_clip(clip)
+        clip = normalize_clip(clip, resolution=resolution)
         # Apply Ken Burns ONLY to images
         if item["type"] == "image":
             clip = ken_burns_effect(clip)
@@ -31,7 +39,7 @@ def render_video(timeline, music_path, output_path, title=None, subtitle=None):
         clips.append(clip)
 
      # ✅ FINAL END CARD
-    end_card = get_end_card()
+    end_card = get_end_card(resolution=resolution)
     clips.append(end_card)
 
     # Add transitions between clips
@@ -47,7 +55,7 @@ def render_video(timeline, music_path, output_path, title=None, subtitle=None):
     audio = get_audio_clip(music_path, video.duration)
     final = video.with_audio(audio)
 
-    final.write_videofile(output_path, fps=24)
+    final.write_videofile(output_path, fps=fps, audio_codec="aac")
 
 
 

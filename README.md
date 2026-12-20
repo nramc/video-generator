@@ -10,13 +10,37 @@
    ```bash
       source dev/bin/activate
       pip install -r requirements.txt
-      export DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib
+      export DYLD_FALLBACK_LIBRARY_PATH="/opt/homebrew/opt/zlib/lib:/usr/lib:/opt/homebrew/lib"
    ```
 3. Run Application
     ```bash
+      # Use the repository defaults and generate from a media folder
+      python cli.py --media assets
+
+      # Override only the music for this run
+      python cli.py --media assets --music path/to/music.mp3
+
+      # Use a project config layered over video-generator.json
+      python cli.py --config projects/trip.json --media path/to/trip
+
+      # Use a manually prepared timeline
       python cli.py --timeline timeline.json --music assets/musics/music.mp3 --title='My First Automated Journey' --subtitle='Native Place: 19.01.2025'
 
       python cli.py --auto-beat --music assets/musics/music.mp3 --media assets --title='My First Automated Journey' --subtitle='Native Place: 19.01.2025'
 
       python cli.py --auto-beat --media assets/ --music assets/musics/music.mp3 --use-llm --title='My First Automated Journey' --subtitle='Native Place: 19.01.2025'
     ```
+
+The default `video-generator.json` supplies the music, title/subtitle defaults, output directory, resolution, frame rate, and timeline mode. An empty title is derived from the media folder name during automatic generation. A project config overrides only the settings it contains; command-line options override config values for that run. For example, `projects/trip.json` can contain `{"title": "Trip", "resolution": [1920, 1080]}` and inherit the default music. Paths in a config are relative to that config file, while paths passed on the command line are relative to the current working directory. Use `--resolution WIDTHxHEIGHT` and `--fps` to override output settings.
+
+Run the focused config and CLI tests with:
+
+```bash
+dev/bin/python -m unittest -v test_config test_cli
+```
+
+Run an individual test with:
+
+```bash
+dev/bin/python -m unittest -v test_config.LoadConfigTests.test_invalid_resolution_is_rejected
+```

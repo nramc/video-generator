@@ -1,0 +1,9 @@
+{
+  "music": "assets/musics/music.mp3",
+  "title": "",
+  "subtitle": "",
+  "output_dir": "output",
+  "resolution": [1280, 720],
+  "fps": 24,
+  "timeline_mode": "beat"
+}

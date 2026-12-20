@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
+import os
 
 from moviepy import VideoFileClip
 import random
@@ -11,7 +12,7 @@ from utils.video_normalizer import ensure_valid_video
 
 
 
-def generate_timeline_using_beats(media_files, music_path):
+def generate_timeline_using_beats(media_files, music_path, output_dir="output"):
     durations = generate_duration_using_beats(music_path)
 
     intro_media, remaining_media = get_intro_media(media_files)
@@ -23,13 +24,15 @@ def generate_timeline_using_beats(media_files, music_path):
         intro_entry = create_intro_entry(intro_media, duration=durations[0])
         timeline.insert(0, intro_entry)
 
-    save_timeline(timeline)
+    save_timeline(timeline, output_dir=output_dir)
     return timeline
 
 
-def save_timeline(timeline, output_path=None):
+def save_timeline(timeline, output_path=None, output_dir="output"):
     if output_path is None:
-        output_path= "output/"+ get_file_name_with_date("timeline_beat.json")
+        output_path = os.path.join(output_dir, get_file_name_with_date("timeline_beat.json"))
+
+    os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
 
     with open(output_path, "w") as f:
         json.dump(timeline, f, indent=2)
@@ -185,7 +188,6 @@ def select_video_file(pool):
     return random.choices(files, weights=weights, k=1)[0]
 
 def select_video_segment(file, duration, video_info, state):
-    clip = video_info[file]["clip"]
     video_length = video_info[file]["duration"]
 
     max_start = max(0, video_length - duration)
