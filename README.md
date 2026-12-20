@@ -36,7 +36,7 @@
 
 The default `video-generator.json` supplies the music, title/subtitle defaults, output directory, resolution, frame rate, timeline mode, and visual style. An empty title is derived from the media folder name during automatic generation. A project config overrides only the settings it contains; command-line options override config values for that run. For example, `projects/trip.json` can contain `{"title": "Trip", "resolution": [1920, 1080], "style": "postcard"}` and inherit the default music. Paths in a config are relative to that config file, while paths passed on the command line are relative to the current working directory. Use `--resolution WIDTHxHEIGHT`, `--fps`, and `--style` to override output settings.
 
-Available visual styles are `cinematic`, `postcard`, `retro-film`, and `beat-pop`. For example, `python cli.py --media assets --style retro-film` selects the Retro Film look for one run.
+Available styles distinguish themselves through color, framing, motion, and transitions rather than decorative frame overlays: `cinematic` uses a blurred fill and slow crossfades; `postcard` uses a warm matte and softer movement; `retro-film` applies a restrained warm grade; `beat-pop` uses stronger movement, saturation, and hard cuts. The opening title/subtitle uses a style-colored translucent gradient panel with a clear accent border and wrapped text. For example, `python cli.py --media assets --style retro-film` selects the Retro Film look for one run.
 
 Run the focused config and CLI tests with:
 

@@ -1,5 +1,3 @@
-from moviepy import ColorClip, CompositeVideoClip
-
 from renderer.clip_normalizer import normalize_clip
 from renderer.image_loader import load_image_clip
 from moviepy.video.fx import FadeIn, FadeOut, Resize
@@ -17,17 +15,10 @@ def get_end_card(resolution=(1280, 720), style=DEFAULT_STYLE):
     ])
     clip = normalize_clip(clip, resolution=resolution, style=style)
 
-    vignette = ColorClip(size=clip.size, color=(0, 0, 0), duration=duration)
-    vignette = vignette.with_opacity(style.end_card_vignette)
-    final = CompositeVideoClip([clip, vignette])
-
-    final = final.with_effects([
+    return clip.with_effects([
         FadeIn(style.end_card_fade_in),
         FadeOut(style.end_card_fade_out),
     ])
-
-
-    return final
 
 
 # Helper easing function (more cinematic than linear zoom)

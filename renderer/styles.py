@@ -24,17 +24,15 @@ class RenderStyle:
     subtitle_font: str
     title_color: RGBA
     subtitle_color: RGBA
-    card_color: Optional[RGBA]
-    card_outline: Optional[RGBA]
-    card_shadow: Optional[RGBA]
     text_shadow: Optional[RGBA]
+    caption_gradient_start: RGBA
+    caption_gradient_end: RGBA
+    caption_border: RGBA
+    caption_accent: RGBA
     title_position: float
     title_size: float
     subtitle_size: float
-    card_padding: float
-    card_radius: float
     title_animation_duration: float
-    end_card_vignette: float
     end_card_zoom: float
     end_card_fade_in: float
     end_card_fade_out: float
@@ -57,17 +55,15 @@ STYLE_PRESETS = {
         subtitle_font="DejaVuSans.ttf",
         title_color=(255, 247, 226, 255),
         subtitle_color=(242, 240, 232, 255),
-        card_color=(19, 34, 58, 225),
-        card_outline=(225, 185, 112, 190),
-        card_shadow=(0, 0, 0, 100),
         text_shadow=(0, 0, 0, 125),
-        title_position=0.70,
+        caption_gradient_start=(12, 22, 38, 225),
+        caption_gradient_end=(22, 41, 68, 195),
+        caption_border=(218, 179, 110, 185),
+        caption_accent=(231, 191, 119, 255),
+        title_position=0.76,
         title_size=0.06,
         subtitle_size=0.035,
-        card_padding=0.035,
-        card_radius=0.028,
         title_animation_duration=0.8,
-        end_card_vignette=0.25,
         end_card_zoom=1.05,
         end_card_fade_in=0.8,
         end_card_fade_out=1.0,
@@ -88,17 +84,15 @@ STYLE_PRESETS = {
         subtitle_font="DejaVuSans.ttf",
         title_color=(84, 55, 37, 255),
         subtitle_color=(112, 78, 53, 255),
-        card_color=(255, 249, 230, 245),
-        card_outline=(157, 111, 70, 220),
-        card_shadow=(74, 49, 31, 75),
-        text_shadow=None,
+        text_shadow=(255, 249, 230, 190),
+        caption_gradient_start=(255, 249, 230, 242),
+        caption_gradient_end=(237, 220, 184, 232),
+        caption_border=(139, 94, 58, 205),
+        caption_accent=(161, 104, 61, 255),
         title_position=0.12,
         title_size=0.055,
         subtitle_size=0.032,
-        card_padding=0.03,
-        card_radius=0.02,
         title_animation_duration=0.65,
-        end_card_vignette=0.08,
         end_card_zoom=1.03,
         end_card_fade_in=0.45,
         end_card_fade_out=0.7,
@@ -112,24 +106,22 @@ STYLE_PRESETS = {
         transition="crossfade",
         transition_duration=0.65,
         tint_color=(196, 148, 82),
-        tint_strength=0.12,
-        saturation=0.72,
-        contrast=0.95,
+        tint_strength=0.065,
+        saturation=0.82,
+        contrast=0.97,
         title_font="DejaVuSansCondensed-Bold.ttf",
         subtitle_font="DejaVuSans-Oblique.ttf",
         title_color=(255, 225, 172, 255),
         subtitle_color=(241, 211, 165, 255),
-        card_color=(54, 37, 22, 220),
-        card_outline=(207, 158, 84, 170),
-        card_shadow=(18, 11, 5, 120),
         text_shadow=(0, 0, 0, 130),
-        title_position=0.74,
+        caption_gradient_start=(34, 29, 25, 228),
+        caption_gradient_end=(69, 52, 32, 210),
+        caption_border=(191, 150, 87, 190),
+        caption_accent=(219, 171, 94, 255),
+        title_position=0.78,
         title_size=0.058,
         subtitle_size=0.033,
-        card_padding=0.034,
-        card_radius=0.012,
         title_animation_duration=0.8,
-        end_card_vignette=0.38,
         end_card_zoom=1.035,
         end_card_fade_in=0.75,
         end_card_fade_out=1.0,
@@ -150,17 +142,15 @@ STYLE_PRESETS = {
         subtitle_font=BOLD_SANS_FONT,
         title_color=(255, 255, 255, 255),
         subtitle_color=(255, 244, 195, 255),
-        card_color=(240, 48, 136, 245),
-        card_outline=(255, 238, 85, 255),
-        card_shadow=(8, 2, 18, 150),
         text_shadow=(65, 12, 49, 150),
+        caption_gradient_start=(38, 15, 57, 238),
+        caption_gradient_end=(103, 26, 92, 224),
+        caption_border=(74, 225, 247, 225),
+        caption_accent=(255, 222, 72, 255),
         title_position=0.48,
         title_size=0.07,
         subtitle_size=0.038,
-        card_padding=0.04,
-        card_radius=0.04,
         title_animation_duration=0.45,
-        end_card_vignette=0.12,
         end_card_zoom=1.08,
         end_card_fade_in=0.2,
         end_card_fade_out=0.3,
