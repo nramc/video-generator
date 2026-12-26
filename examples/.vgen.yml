@@ -18,6 +18,12 @@ audio:
   loudness: null             # target LUFS for the music, e.g. -16 (clip sounds follow it); null = music untouched, clips match it
   duck: 0.2                  # music volume while a keep_audio clip plays: 0 (silent) to 1 (unchanged)
 
+# --- Pacing -----------------------------------------------------------------
+pacing:
+  mode: energy               # energy = shorter clips in loud parts, longer in quiet ones | fixed = one clip per bar
+  downbeats: true            # start the video on the first bar line (strong beat) instead of any beat
+  bar_beats: 4               # beats per bar (2-8); 4 for most pop/rock/electronic, 3 for waltzes
+
 # --- Output -----------------------------------------------------------------
 output_dir: renders          # default: the tool's "output" folder
 resolution: [1280, 720]      # [width, height]; e.g. [1080, 1920] for portrait

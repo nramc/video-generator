@@ -4,6 +4,7 @@ from pathlib import Path
 
 import yaml
 
+from timeline.pacing import DEFAULT_PACING, PACING_MODES, PACING_OPTIONS
 from utils.media_curator import ORDER_MODES
 from utils.media_loader import AUDIO_EXTENSIONS
 from utils.media_rules import rules_from_patterns, validate_rule
@@ -24,6 +25,7 @@ DEFAULT_VALUES = {
     "media_order": "shuffle",
     "video_highlights": True,
     "rules": [],
+    "pacing": dict(DEFAULT_PACING),
     "audio": {"fade_in": 0.5, "fade_out": 2.0, "duck": 0.2, "start": "auto", "loudness": None},
 }
 CONFIG_KEYS = set(DEFAULT_VALUES)
@@ -77,10 +79,11 @@ def load_config(config_path=None, default_config_path=DEFAULT_CONFIG_PATH, proje
 
 
 def _merge(config, data):
-    """Like dict.update, but 'audio' merges key by key so a layer can set only fade_out."""
+    """Like dict.update, but 'audio' and 'pacing' merge key by key so a layer can set only fade_out."""
     data = dict(data)
-    if "audio" in data:
-        data["audio"] = {**config["audio"], **data["audio"]}
+    for key in ("audio", "pacing"):
+        if key in data and isinstance(data[key], dict):
+            data[key] = {**config[key], **data[key]}
     config.update(data)
 
 
@@ -147,6 +150,7 @@ def _validate_config(config):
     _validate_style(config["style"])
     _validate_curation(config)
     _validate_audio(config["audio"])
+    _validate_pacing(config["pacing"])
 
 
 def _validate_music(music):
@@ -230,6 +234,23 @@ def _validate_audio(audio):
             raise ValueError(f"'audio.{key}' must be a number, 0 or more{extra}")
     if audio["duck"] > 1:
         raise ValueError("'audio.duck' is a music volume between 0 (silent) and 1 (unchanged)")
+
+
+def _validate_pacing(pacing):
+    if not isinstance(pacing, dict):
+        raise ValueError("'pacing' must be an object, e.g. {mode: energy, bar_beats: 4}")
+    unknown = set(pacing) - set(PACING_OPTIONS)
+    if unknown:
+        raise ValueError(
+            f"Unknown 'pacing' option(s): {', '.join(sorted(unknown))}; supported: {', '.join(PACING_OPTIONS)}"
+        )
+    if pacing["mode"] not in PACING_MODES:
+        raise ValueError(f"'pacing.mode' must be one of: {', '.join(PACING_MODES)}")
+    if not isinstance(pacing["downbeats"], bool):
+        raise ValueError("'pacing.downbeats' must be true or false")
+    bar = pacing["bar_beats"]
+    if isinstance(bar, bool) or not isinstance(bar, int) or not 2 <= bar <= 8:
+        raise ValueError("'pacing.bar_beats' must be a whole number of beats between 2 and 8 (usually 4)")
 
 
 def _validate_style(style):

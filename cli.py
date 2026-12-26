@@ -5,6 +5,7 @@ from pathlib import Path
 from renderer.renderer import render_video
 from renderer.styles import STYLE_NAMES, get_style
 from timeline.beat_detector import analyze_music, find_music_start
+from timeline.pacing import PACING_MODES
 from timeline.beats_timeline_generator import generate_timeline_using_beats
 from timeline.timeline_builder import load_timeline
 from utils.date_utils import get_file_name_with_date
@@ -130,6 +131,11 @@ def create_parser():
         help="Where the music begins: 'auto' (skip leading silence, start on a beat), seconds, or 0 for the track start",
     )
     parser.add_argument(
+        "--pacing",
+        choices=PACING_MODES,
+        help="Clip length: 'energy' (shorter in loud parts, longer in quiet ones) or 'fixed' (every bar)",
+    )
+    parser.add_argument(
         "--preview",
         action="store_true",
         help="Fast low-resolution, low-fps draft render (explicit --resolution/--fps still apply)",
@@ -162,6 +168,9 @@ def apply_cli_overrides(config, args):
     for key, value in (("fade_in", args.fade_in), ("fade_out", args.fade_out), ("start", args.music_start)):
         if value is not None:
             config["audio"] = {**config["audio"], key: value}
+
+    if args.pacing is not None:
+        config["pacing"] = {**config["pacing"], "mode": args.pacing}
 
     for key, value in overrides.items():
         if value is None:
@@ -248,7 +257,7 @@ def load_or_generate_timeline(args, config, music_path, output_dir, parser):
     audio_options = dict(config["audio"])
     music_start_setting = audio_options["start"]
     if args.timeline:
-        music_start = find_music_start(str(music_path), music_start_setting)
+        music_start = find_music_start(str(music_path), music_start_setting, config["pacing"])
         return load_timeline(args.timeline), music_start
 
     media_files = load_media_from_args(args.media, parser)
@@ -270,7 +279,7 @@ def load_or_generate_timeline(args, config, music_path, output_dir, parser):
     }
     generator = generators[resolve_timeline_mode(args, config)]
     media_options = resolve_media_flags(args, config, media_files)
-    grid = analyze_music(str(music_path), music_start_setting)
+    grid = analyze_music(str(music_path), music_start_setting, config["pacing"])
     timeline = generator(
         media_files,
         str(music_path),

@@ -218,7 +218,7 @@ def plan_music_level(music_path, music_start, duration, target_lufs, needed):
 
     gain = gain_to_target(lufs, peak, target_lufs)
     print(f"🔊 Music: {lufs:.1f} -> {lufs + 20 * math.log10(gain):.1f} LUFS (target {target_lufs:.1f})")
-    return gain, target_lufs
+    return gain, lufs + 20 * math.log10(gain)
 
 
 def place_clip_audio(kept_audio, clips, reference_lufs=None):

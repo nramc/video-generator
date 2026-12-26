@@ -144,6 +144,27 @@ class LoadConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Unknown 'audio' option"):
                 load_config(default_config_path=default_path, project_dir=root)
 
+    def test_pacing_merges_per_key_and_is_validated(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            default_path = root / "video-generator.json"
+            default_path.write_text("{}", encoding="utf-8")
+            (root / ".vgen.yml").write_text("pacing:\n  mode: fixed\n", encoding="utf-8")
+            self.assertEqual(
+                load_config(default_config_path=default_path, project_dir=root)["pacing"],
+                {"mode": "fixed", "downbeats": True, "bar_beats": 4},
+            )
+
+            for bad, message in (
+                ("mode: fast", "pacing.mode"),
+                ("downbeats: 1", "pacing.downbeats"),
+                ("bar_beats: 12", "pacing.bar_beats"),
+                ("speed: 2", "Unknown 'pacing' option"),
+            ):
+                (root / ".vgen.yml").write_text(f"pacing:\n  {bad}\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, message):
+                    load_config(default_config_path=default_path, project_dir=root)
+
 
 if __name__ == "__main__":
     unittest.main()

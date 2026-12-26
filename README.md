@@ -107,6 +107,31 @@ python cli.py path/to/trip --music-start 12.5
 
 With `--timeline`, the same setting is applied (the music is re-analysed), so replaying a saved generated timeline stays in sync; use `--music-start 0` for a hand-written timeline that expects the track from its beginning.
 
+#### Pacing: bars and music energy
+
+Clips are cut on the music's bar lines, and their length follows the music's energy (`pacing.mode: energy`, the default):
+
+- **Loud parts** (drops, choruses) get fast clips: half a bar.
+- **Normal parts** get one bar per clip.
+- **Quiet parts** (intros, breaks) get slow clips: two bars.
+
+Energy is measured relative to the track itself (loudest third, middle third, quietest third of its bars), so it works for any song; a track with an even volume simply gets one clip per bar. A short clip always finishes its bar, so every slower clip starts on a bar line.
+
+With `pacing.downbeats: true` (default) the video also starts on the first *downbeat* (the strong first beat of a bar, found from the bass/kick attack) after the leading silence, so the intro image lands on the "one". If the track has no clear accent, the first beat is used.
+
+```yaml
+pacing:
+  mode: energy      # energy (default) | fixed = one clip per bar
+  downbeats: true   # start on a bar line, not just any beat
+  bar_beats: 4      # beats per bar (2-8); use 3 for waltz-like tracks
+```
+
+```bash
+python cli.py path/to/trip --pacing fixed
+```
+
+The console reports the result, e.g. `Pacing follows the music's energy: 28 fast, 13 normal, 7 slow clips`. With `audio.start: 0` the track is used from its beginning and downbeat snapping is skipped.
+
 #### Audio fades
 
 The music fades in over 0.5s and fades out over the last 2s of the video (the end card). Music shorter than the video loops with a 1s crossfade at each loop point instead of a hard cut. Change it in `.vgen.yml` or with flags (`0` turns a fade off); the two values are independent:
