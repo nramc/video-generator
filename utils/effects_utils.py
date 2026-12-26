@@ -15,30 +15,36 @@ def ken_burns_zoom(clip, zoom_factor=1.1):
 
     return clip.resized(lambda t: zoom(t))
 
-def ken_burns_effect(clip, zoom_factor=1.1):
+def ken_burns_effect(clip, zoom_factor=1.1, focus=(0.5, 0.5)):
+    """
+    Zooms in while the view drifts from the frame center toward `focus`
+    (normalized x, y). The crop window is clamped, so it never leaves the frame.
+    """
     duration = clip.duration
     w, h = clip.size
+    focus_x, focus_y = focus[0] * w, focus[1] * h
 
     original_frame = clip.get_frame(0)
+    image = Image.fromarray(original_frame)
 
     def frame_func(t):
-        progress = t / duration
+        progress = min(max(t / duration, 0), 1)
 
         scale = 1 + (zoom_factor - 1) * progress
+        crop_w = w / scale
+        crop_h = h / scale
 
-        new_w = int(w * scale)
-        new_h = int(h * scale)
+        center_x = w / 2 + (focus_x - w / 2) * progress
+        center_y = h / 2 + (focus_y - h / 2) * progress
+        left = min(max(center_x - crop_w / 2, 0), w - crop_w)
+        top = min(max(center_y - crop_h / 2, 0), h - crop_h)
 
-        img = Image.fromarray(original_frame)
-        img = img.resize((new_w, new_h), Image.Resampling.LANCZOS)
-
-        # center crop
-        x = (new_w - w) // 2
-        y = (new_h - h) // 2
-
-        img = img.crop((x, y, x + w, y + h))
-
-        return np.array(img)
+        cropped = image.resize(
+            (w, h),
+            Image.Resampling.LANCZOS,
+            box=(left, top, left + crop_w, top + crop_h),
+        )
+        return np.array(cropped)
 
     return clip.with_updated_frame_function(frame_func)
 

@@ -2,10 +2,11 @@ from moviepy import ImageClip, VideoFileClip, concatenate_videoclips, AudioFileC
 from moviepy.video.fx import CrossFadeIn
 
 from renderer.caption import add_title_overlay
-from renderer.clip_normalizer import normalize_clip
+from renderer.clip_normalizer import fit_size, normalize_clip
 from renderer.image_loader import load_image_clip
 from renderer.journey_end_card import get_end_card
 from renderer.styles import DEFAULT_STYLE
+from utils.focus_detector import detect_focus_point
 from utils.effects_utils import apply_color_grade, ken_burns_effect
 from moviepy.audio.fx import AudioLoop
 
@@ -32,9 +33,14 @@ def render_video(
             continue
 
         clip = apply_color_grade(clip, style)
+        source_size = clip.size
+        source_frame = clip.get_frame(0) if item["type"] == "image" else None
         clip = normalize_clip(clip, resolution=resolution, style=style)
         if item["type"] == "image":
-            clip = ken_burns_effect(clip, zoom_factor=style.zoom_factor)
+            focus = focus_in_frame(
+                detect_focus_point(source_frame), source_size, resolution, style
+            )
+            clip = ken_burns_effect(clip, zoom_factor=style.zoom_factor, focus=focus)
 
         clips.append(clip)
 
@@ -57,6 +63,15 @@ def render_video(
 
     final.write_videofile(output_path, fps=fps, audio_codec="aac")
 
+
+
+def focus_in_frame(focus, source_size, resolution, style):
+    """Maps a focus point on the source image to the letterboxed output frame."""
+    media_w, media_h = fit_size(source_size, resolution, style)
+    frame_w, frame_h = resolution
+    x = (frame_w - media_w) / 2 + focus[0] * media_w
+    y = (frame_h - media_h) / 2 + focus[1] * media_h
+    return x / frame_w, y / frame_h
 
 
 def safe_subclip(file, start=None, end=None):

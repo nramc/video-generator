@@ -5,3 +5,5 @@ librosa==0.11.0
 numba==0.60.0
 llvmlite==0.43.0
 scipy==1.13.1
+opencv-python-headless==4.10.0.84
+
