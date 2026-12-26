@@ -99,12 +99,12 @@ class LoadConfigTests(unittest.TestCase):
 
             config = load_config(project_dir=folder)
 
-        documented = set(DEFAULT_VALUES) | {"whole"}
+        documented = set(DEFAULT_VALUES) | {"whole", "intro", "middle", "outro"}
         text = example.read_text(encoding="utf-8")
         for key in documented:
             self.assertIn(f"{key}:", text, f"{key} missing from the example")
         self.assertEqual(config["style"], "cinematic")
-        self.assertEqual(len(config["rules"]), 3)
+        self.assertEqual(len(config["rules"]), 6)
 
     def test_audio_fades_merge_per_key_and_are_validated(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -142,6 +142,25 @@ class LoadConfigTests(unittest.TestCase):
 
             (root / ".vgen.yml").write_text("audio:\n  volume: 2\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Unknown 'audio' option"):
+                load_config(default_config_path=default_path, project_dir=root)
+
+    def test_position_shortcuts_become_rules(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            default_path = root / "video-generator.json"
+            default_path.write_text("{}", encoding="utf-8")
+            (root / ".vgen.yml").write_text(
+                "intro: cover.jpg\noutro: [end.jpg, bye.mp4]\nrules:\n  - match: mid*\n    position: middle\n",
+                encoding="utf-8",
+            )
+            rules = load_config(default_config_path=default_path, project_dir=root)["rules"]
+            self.assertEqual(
+                [(r["match"], r["options"]["position"]) for r in rules],
+                [(["mid*"], "middle"), (["cover.jpg"], "intro"), (["end.jpg"], "outro"), (["bye.mp4"], "outro")],
+            )
+
+            (root / ".vgen.yml").write_text("rules:\n  - match: a.jpg\n    position: last\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "position"):
                 load_config(default_config_path=default_path, project_dir=root)
 
     def test_pacing_merges_per_key_and_is_validated(self):

@@ -30,8 +30,14 @@ DEFAULT_VALUES = {
 }
 CONFIG_KEYS = set(DEFAULT_VALUES)
 PATH_KEYS = {"music", "output_dir"}
-# "whole" is a shortcut for rules; it is merged into "rules" while reading.
-ACCEPTED_KEYS = CONFIG_KEYS | {"whole"}
+# Shortcuts for rules, merged into "rules" while reading: key -> (rule option, value).
+RULE_SHORTCUTS = {
+    "whole": ("whole", True),
+    "intro": ("position", "intro"),
+    "middle": ("position", "middle"),
+    "outro": ("position", "outro"),
+}
+ACCEPTED_KEYS = CONFIG_KEYS | set(RULE_SHORTCUTS)
 
 
 def find_folder_music(folder):
@@ -124,20 +130,23 @@ def _read_config(path):
 
 
 def _normalize_rules(data, path):
-    if "rules" not in data and "whole" not in data:
+    if "rules" not in data and not any(key in data for key in RULE_SHORTCUTS):
         return
 
     raw_rules = data.get("rules") or []
-    whole = data.pop("whole", None) or []
     if not isinstance(raw_rules, list):
         raise ValueError(f"'rules' must be a list in {path}")
-    if isinstance(whole, str):
-        whole = [whole]
-    if not isinstance(whole, list) or not all(isinstance(item, str) and item.strip() for item in whole):
-        raise ValueError(f"'whole' must be a file name/glob or a list of them in {path}")
-
     rules = [validate_rule(rule, index, path) for index, rule in enumerate(raw_rules, start=1)]
-    data["rules"] = rules + rules_from_patterns(whole)
+
+    for key, (option, value) in RULE_SHORTCUTS.items():
+        patterns = data.pop(key, None) or []
+        if isinstance(patterns, str):
+            patterns = [patterns]
+        if not isinstance(patterns, list) or not all(isinstance(item, str) and item.strip() for item in patterns):
+            raise ValueError(f"'{key}' must be a file name/glob or a list of them in {path}")
+        rules += rules_from_patterns(patterns, option, value)
+
+    data["rules"] = rules
 
 
 def _validate_config(config):

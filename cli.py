@@ -13,6 +13,7 @@ from utils.config import PROJECT_FILE_NAME, find_folder_music, load_config
 from utils.media_curator import ORDER_MODES, curate_media, print_curation_report
 from utils.media_loader import VIDEO_EXTENSIONS, load_media_files
 from utils.media_rules import (
+    POSITIONS,
     resolve_media_options,
     rules_from_patterns,
 )
@@ -110,6 +111,17 @@ def create_parser():
         metavar="PATTERN",
         help="Play matching videos as one uncut shot (file name or glob; repeatable)",
     )
+    for position, where in (
+        ("intro", "at the very start"),
+        ("middle", "in the middle of the music"),
+        ("outro", "at the very end"),
+    ):
+        parser.add_argument(
+            f"--{position}",
+            action="append",
+            metavar="PATTERN",
+            help=f"Place matching media {where} (file name or glob; repeatable)",
+        )
     parser.add_argument(
         "--keep-audio",
         action="append",
@@ -287,6 +299,7 @@ def load_or_generate_timeline(args, config, music_path, output_dir, parser):
         shuffle=config["media_order"] == "shuffle",
         highlights=config["video_highlights"],
         whole_videos=media_options["whole"],
+        positions=media_options["positions"],
         keep_audio_videos=media_options["keep_audio"],
         durations=grid.durations,
     )
@@ -305,6 +318,8 @@ def resolve_media_flags(args, config, media_files):
     rules = list(config["rules"])
     rules += rules_from_patterns(args.whole, "whole")
     rules += rules_from_patterns(args.keep_audio, "keep_audio")
+    for position in POSITIONS:
+        rules += rules_from_patterns(getattr(args, position), "position", position)
 
     options, unmatched = resolve_media_options(media_files, media_root, rules)
     for pattern in unmatched:
@@ -323,6 +338,14 @@ def resolve_media_flags(args, config, media_files):
     for name, message in VIDEO_ONLY_OPTIONS.items():
         if selected[name]:
             print(message.format(count=len(selected[name])))
+
+    selected["positions"] = {
+        file: file_options["position"] for file, file_options in options.items() if "position" in file_options
+    }
+    for position in POSITIONS:
+        count = list(selected["positions"].values()).count(position)
+        if count:
+            print(f"✅ Placing {count} file(s) as {position}")
     return selected
 
 

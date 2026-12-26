@@ -4,7 +4,8 @@ from pathlib import Path
 
 # Option name -> expected type. A new per-media option only needs an entry here
 # and code that reads it from the resolved options.
-SUPPORTED_OPTIONS = {"whole": bool, "keep_audio": bool}
+SUPPORTED_OPTIONS = {"whole": bool, "keep_audio": bool, "position": str}
+POSITIONS = ("intro", "middle", "outro")
 
 
 def validate_rule(rule, index, source):
@@ -32,12 +33,14 @@ def validate_rule(rule, index, source):
             )
         if not isinstance(value, SUPPORTED_OPTIONS[key]):
             raise ValueError(f"Option '{key}' in {where} must be {SUPPORTED_OPTIONS[key].__name__}")
+        if key == "position" and value not in POSITIONS:
+            raise ValueError(f"Option 'position' in {where} must be one of: {', '.join(POSITIONS)}")
 
     return {"match": patterns, "options": options}
 
 
-def rules_from_patterns(patterns, option="whole"):
-    return [{"match": [pattern], "options": {option: True}} for pattern in patterns or []]
+def rules_from_patterns(patterns, option="whole", value=True):
+    return [{"match": [pattern], "options": {option: value}} for pattern in patterns or []]
 
 
 def pattern_matches(pattern, relative_path):

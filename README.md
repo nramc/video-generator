@@ -179,6 +179,24 @@ rules:
 
 `match` is one pattern or a list. A pattern without `/` matches the file name anywhere; one with `/` matches the path from the media folder. Later rules override earlier ones, unknown options are rejected, and patterns that match nothing are reported. A whole video appears exactly once, spread across the music, and the clips after it re-sync to the beat grid. `whole` applies to videos only.
 
+#### Placing media: intro, middle, outro
+
+By default the first media file opens the video and everything else is spread across the music. To choose where specific files go, use the shortcuts in `.vgen.yml` (images or videos; a file name, glob, or list):
+
+```yaml
+intro: cover.jpg          # first clip of the video
+middle: drone*.mov        # centred in the middle of the music
+outro: [family.jpg, bye.mp4]   # ends the video (the end card follows)
+```
+
+The same is available as flags (`--intro`, `--middle`, `--outro`, repeatable) or as a rule option, `position: intro|middle|outro`, for a pattern with other options (`- match: bye.mp4`, `position: outro`, `whole: true`).
+
+- Several files in one position are shown in folder order, back to back.
+- A pinned file is used only at its position, never picked again for the normal fill. Pinned videos use their best moment (or play whole with `whole`), and a whole video as outro ends exactly at the last beat.
+- The intro starts at the first beat, the outro ends at the last, and the middle block is centred in the music.
+- If the music is too short for all pinned files, the ones that do not fit are reported and used like normal media. A pinned `intro` replaces the default "first file opens the video" behaviour.
+- Pinned files are still subject to curation: a blurry pinned image is dropped unless you use `--no-curate`.
+
 Before generating, images are curated locally: blurry shots and near-duplicates (the sharpest of each group is kept) are dropped and reported, and videos are untouched. Use `--no-curate` (or `"curate": false`) to keep everything. `--order date|scene` (or `"media_order"`) arranges images by EXIF capture time or by visual similarity instead of shuffling; the default is `shuffle`.
 
 Available styles distinguish themselves through color, framing, motion, and transitions rather than decorative frame overlays: `cinematic` uses a blurred fill and slow crossfades; `postcard` uses a warm matte and softer movement; `retro-film` applies a restrained warm grade; `beat-pop` uses stronger movement, saturation, and hard cuts. The opening title/subtitle uses a style-colored translucent gradient panel with a clear accent border and wrapped text. For example, `python cli.py --media assets --style retro-film` selects the Retro Film look for one run.

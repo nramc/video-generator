@@ -254,6 +254,23 @@ class CliWholeVideoTests(unittest.TestCase):
         self.assertEqual(kwargs["whole_videos"], [str(media / "a.mp4")])
 
 
+class CliPositionTests(unittest.TestCase):
+    def test_flags_and_config_pin_media_to_positions(self):
+        with patch("cli.render_video"), patch(
+            "cli.generate_timeline_using_beats", return_value=[]
+        ) as generate_timeline, patch("cli.curate_media", side_effect=keep_all), tempfile.TemporaryDirectory() as directory:
+            media = Path(directory).resolve()
+            (media / ".vgen.yml").write_text("outro: end.jpg\n")
+            files = [str(media / name) for name in ("cover.jpg", "end.jpg", "mid.jpg", "x.jpg")]
+            with patch("cli.load_media_files", return_value=files):
+                cli.main([str(media), "--intro", "cover.jpg", "--middle", "mid.jpg"])
+
+        self.assertEqual(
+            generate_timeline.call_args.kwargs["positions"],
+            {str(media / "end.jpg"): "outro", str(media / "cover.jpg"): "intro", str(media / "mid.jpg"): "middle"},
+        )
+
+
 class CliAudioTests(unittest.TestCase):
     def fades(self, *extra):
         with patch("cli.render_video") as render_video, patch(

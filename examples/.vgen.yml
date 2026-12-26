@@ -43,12 +43,20 @@ video_highlights: true       # pick the best part of long videos (motion, sharpn
 whole:
   - clip1.mp4
 
+# Shortcuts: place media at the start, in the middle of the music, or at the very end
+# (images or videos; file name or glob, one or a list).
+intro: cover.jpg
+middle: [drone*.mov]
+outro: goodbye.jpg
+
 # General form. "match" is a pattern or a list of patterns:
 #   no "/"   -> matches the file name anywhere   (clip1.mp4, *.mov)
 #   with "/" -> matches the path from this folder (day2/*.mp4, **/drone*.mp4)
 # Later rules override earlier ones. Options (videos only):
 #   whole: true       play the video as one uncut shot
 #   keep_audio: true  play the video's own sound and lower the music meanwhile
+# Options (images and videos):
+#   position: intro | middle | outro   same as the shortcuts above
 rules:
   - match: [day2/*.mp4, drone*.mov]
     whole: true
