@@ -92,7 +92,7 @@ class LoadConfigTests(unittest.TestCase):
                 load_config(default_config_path=default_path, project_dir=root)
 
     def test_example_project_file_is_valid_and_sets_every_option(self):
-        example = Path(__file__).parent / "examples" / "vgen.example.yml"
+        example = Path(__file__).parent / "examples" / ".vgen.yml"
         with tempfile.TemporaryDirectory() as temporary_directory:
             folder = Path(temporary_directory)
             (folder / ".vgen.yml").write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
@@ -105,6 +105,24 @@ class LoadConfigTests(unittest.TestCase):
             self.assertIn(f"{key}:", text, f"{key} missing from the example")
         self.assertEqual(config["style"], "cinematic")
         self.assertEqual(len(config["rules"]), 3)
+
+    def test_audio_fades_merge_per_key_and_are_validated(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            default_path = root / "video-generator.json"
+            default_path.write_text("{}", encoding="utf-8")
+            (root / ".vgen.yml").write_text("audio:\n  fade_out: 4\n", encoding="utf-8")
+
+            audio = load_config(default_config_path=default_path, project_dir=root)["audio"]
+            self.assertEqual(audio, {"fade_in": 0.5, "fade_out": 4})
+
+            (root / ".vgen.yml").write_text("audio:\n  fade_out: -1\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "audio.fade_out"):
+                load_config(default_config_path=default_path, project_dir=root)
+
+            (root / ".vgen.yml").write_text("audio:\n  volume: 2\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Unknown 'audio' option"):
+                load_config(default_config_path=default_path, project_dir=root)
 
 
 if __name__ == "__main__":

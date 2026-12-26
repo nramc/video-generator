@@ -11,6 +11,10 @@ subtitle: Summer 2026        # default: none
 # Default: an audio file directly in this folder, else resources/music/music.mp3
 music: songs/theme.mp3
 
+audio:
+  fade_in: 0.5               # seconds; 0 = off
+  fade_out: 2.0              # seconds; 0 = off. Short music also loops with a crossfade.
+
 # --- Output -----------------------------------------------------------------
 output_dir: renders          # default: the tool's "output" folder
 resolution: [1280, 720]      # [width, height]; e.g. [1080, 1920] for portrait

@@ -227,5 +227,22 @@ class CliWholeVideoTests(unittest.TestCase):
         self.assertEqual(whole, [str(media / "clip1.mp4")])
 
 
+class CliAudioTests(unittest.TestCase):
+    def fades(self, *extra):
+        with patch("cli.render_video") as render_video, patch(
+            "cli.generate_timeline_using_beats", return_value=[]
+        ), patch("cli.curate_media", side_effect=keep_all), patch(
+            "cli.load_media_files", return_value=["a.jpg"]
+        ), tempfile.TemporaryDirectory() as directory:
+            cli.main([directory, *extra])
+            return render_video.call_args.kwargs["audio_fades"]
+
+    def test_fade_defaults_and_flag_overrides(self):
+        self.assertEqual(self.fades(), {"fade_in": 0.5, "fade_out": 2.0})
+        self.assertEqual(self.fades("--fade-out", "0"), {"fade_in": 0.5, "fade_out": 0.0})
+        with self.assertRaises(SystemExit):
+            self.fades("--fade-in", "-1")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -60,9 +60,23 @@ rules:
     whole: true
 ```
 
-A fully commented example with every property is in [`examples/vgen.example.yml`](examples/vgen.example.yml); copy it into your folder as `.vgen.yml` and keep only the lines you need.
+A fully commented example with every property is in [`examples/.vgen.yml`](examples/.vgen.yml); copy it into your folder as `.vgen.yml` and keep only the lines you need.
 
 Invalid keys or rules fail with a clear error. `--media FOLDER` still works and is the same input as the folder argument.
+
+#### Audio fades
+
+The music fades in over 0.5s and fades out over the last 2s of the video (the end card). Music shorter than the video loops with a 1s crossfade at each loop point instead of a hard cut. Change it in `.vgen.yml` or with flags (`0` turns a fade off); the two values are independent:
+
+```yaml
+audio:
+  fade_in: 0.5
+  fade_out: 3
+```
+
+```bash
+python cli.py path/to/trip --fade-out 4 --fade-in 0
+```
 
 #### Precedence
 

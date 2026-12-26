@@ -24,6 +24,7 @@ DEFAULT_VALUES = {
     "media_order": "shuffle",
     "video_highlights": True,
     "rules": [],
+    "audio": {"fade_in": 0.5, "fade_out": 2.0},
 }
 CONFIG_KEYS = set(DEFAULT_VALUES)
 PATH_KEYS = {"music", "output_dir"}
@@ -52,19 +53,19 @@ def load_config(config_path=None, default_config_path=DEFAULT_CONFIG_PATH, proje
 
     config = dict(DEFAULT_VALUES)
     config["output_dir"] = str((default_path.parent / config["output_dir"]).resolve())
-    config.update(_read_config(default_path))
+    _merge(config, _read_config(default_path))
 
     if config_path is not None:
         extra_path = Path(config_path).expanduser().resolve()
         if extra_path != default_path:
-            config.update(_read_config(extra_path))
+            _merge(config, _read_config(extra_path))
 
     if project_dir is not None:
         project_data = {}
         project_file = Path(project_dir).expanduser().resolve() / PROJECT_FILE_NAME
         if project_file.is_file():
             project_data = _read_config(project_file)
-            config.update(project_data)
+            _merge(config, project_data)
         if "music" not in project_data:
             folder_music, _ = find_folder_music(project_dir)
             if folder_music:
@@ -73,6 +74,14 @@ def load_config(config_path=None, default_config_path=DEFAULT_CONFIG_PATH, proje
     _validate_config(config)
     config["resolution"] = tuple(config["resolution"])
     return config
+
+
+def _merge(config, data):
+    """Like dict.update, but 'audio' merges key by key so a layer can set only fade_out."""
+    data = dict(data)
+    if "audio" in data:
+        data["audio"] = {**config["audio"], **data["audio"]}
+    config.update(data)
 
 
 def _read_config(path):
@@ -137,6 +146,7 @@ def _validate_config(config):
     _validate_timeline_mode(config["timeline_mode"])
     _validate_style(config["style"])
     _validate_curation(config)
+    _validate_audio(config["audio"])
 
 
 def _validate_music(music):
@@ -186,6 +196,27 @@ def _validate_curation(config):
         raise ValueError("'video_highlights' must be true or false")
     if config["media_order"] not in ORDER_MODES:
         raise ValueError(f"'media_order' must be one of: {', '.join(ORDER_MODES)}")
+
+
+AUDIO_OPTIONS = ("fade_in", "fade_out")
+
+
+def _validate_audio(audio):
+    if not isinstance(audio, dict):
+        raise ValueError("'audio' must be an object, e.g. {fade_in: 0.5, fade_out: 2}")
+    unknown = set(audio) - set(AUDIO_OPTIONS)
+    if unknown:
+        raise ValueError(
+            f"Unknown 'audio' option(s): {', '.join(sorted(unknown))}; supported: {', '.join(AUDIO_OPTIONS)}"
+        )
+    for key, value in audio.items():
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or value < 0
+        ):
+            raise ValueError(f"'audio.{key}' must be a number of seconds, 0 or more")
 
 
 def _validate_style(style):

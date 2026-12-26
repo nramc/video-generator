@@ -41,6 +41,17 @@ def parse_fps(value):
     return fps
 
 
+def parse_seconds(value):
+    try:
+        seconds = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("must be a number of seconds, 0 or more")
+
+    if not math.isfinite(seconds) or seconds < 0:
+        raise argparse.ArgumentTypeError("must be a number of seconds, 0 or more")
+    return seconds
+
+
 PREVIEW_MAX_WIDTH = 640
 PREVIEW_FPS = 12
 
@@ -98,6 +109,8 @@ def create_parser():
         dest="video_highlights",
         help="Pick video segments randomly instead of scoring motion, sharpness and audio",
     )
+    parser.add_argument("--fade-in", type=parse_seconds, help="Music fade-in in seconds (0 = off)")
+    parser.add_argument("--fade-out", type=parse_seconds, help="Music fade-out in seconds (0 = off)")
     parser.add_argument(
         "--preview",
         action="store_true",
@@ -127,6 +140,10 @@ def apply_cli_overrides(config, args):
             config["resolution"] = preview_resolution(config["resolution"])
         if args.fps is None:
             config["fps"] = min(config["fps"], PREVIEW_FPS)
+
+    for key, value in (("fade_in", args.fade_in), ("fade_out", args.fade_out)):
+        if value is not None:
+            config["audio"] = {**config["audio"], key: value}
 
     for key, value in overrides.items():
         if value is None:
@@ -301,6 +318,7 @@ def main(argv=None):
         fps=config["fps"],
         style=style,
         preview=args.preview,
+        audio_fades=config["audio"],
     )
     print(f"✅ Video saved to {output_path}")
 

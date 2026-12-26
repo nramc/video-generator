@@ -1,6 +1,13 @@
+import math
 import os
 
-from moviepy import ImageClip, VideoFileClip, concatenate_videoclips, AudioFileClip
+from moviepy import (
+    AudioFileClip,
+    CompositeAudioClip,
+    ImageClip,
+    VideoFileClip,
+    concatenate_videoclips,
+)
 from moviepy.video.fx import CrossFadeIn
 
 from renderer.caption import add_title_overlay
@@ -10,7 +17,7 @@ from renderer.journey_end_card import get_end_card
 from renderer.styles import DEFAULT_STYLE
 from utils.focus_detector import detect_focus_point
 from utils.effects_utils import apply_color_grade, ken_burns_effect
-from moviepy.audio.fx import AudioLoop
+from moviepy.audio.fx import AudioFadeIn, AudioFadeOut
 
 
 def render_video(
@@ -23,6 +30,7 @@ def render_video(
     fps=24,
     style=DEFAULT_STYLE,
     preview=False,
+    audio_fades=None,
 ):
     clips = []
     # a preview never needs source pixels beyond what the small frame can show
@@ -71,7 +79,7 @@ def render_video(
 
     composed_video = concatenate_videoclips(clips, method="compose")
     video = add_title_overlay(composed_video, title, subtitle, style=style)
-    audio = get_audio_clip(music_path, video.duration)
+    audio = get_audio_clip(music_path, video.duration, **(audio_fades or {}))
     final = video.with_audio(audio)
 
     encoding = {"preset": "ultrafast", "threads": os.cpu_count() or 1} if preview else {}
@@ -114,14 +122,44 @@ def safe_subclip(file, start=None, end=None, max_size=None):
 
     return clip.subclipped(start, end)
 
-def get_audio_clip(music_path, target_duration):
+LOOP_CROSSFADE = 1.0
+
+
+def get_audio_clip(music_path, target_duration, fade_in=0.0, fade_out=0.0):
+    """
+    Fits the music to the video: trims it, or loops it with a crossfade at each
+    loop point, then applies the fade-in and fade-out.
+    """
     audio = AudioFileClip(music_path)
 
-    if audio.duration < target_duration:
-        audio = audio.with_effects([
-            AudioLoop(duration=target_duration)
-        ])
+    if audio.duration >= target_duration:
+        track = audio.subclipped(0, target_duration)
     else:
-        audio = audio.subclipped(0, target_duration)
+        track = loop_with_crossfade(audio, target_duration)
 
-    return audio
+    # Both fades together may not exceed the video length.
+    fade_in = min(fade_in, track.duration)
+    fade_out = min(fade_out, track.duration - fade_in)
+    effects = []
+    if fade_in > 0:
+        effects.append(AudioFadeIn(fade_in))
+    if fade_out > 0:
+        effects.append(AudioFadeOut(fade_out))
+    return track.with_effects(effects) if effects else track
+
+
+def loop_with_crossfade(audio, target_duration):
+    overlap = min(LOOP_CROSSFADE, audio.duration / 4)
+    step = audio.duration - overlap
+    count = math.ceil((target_duration - audio.duration) / step) + 1
+
+    segments = []
+    for index in range(count):
+        effects = []
+        if index > 0:
+            effects.append(AudioFadeIn(overlap))
+        if index < count - 1:
+            effects.append(AudioFadeOut(overlap))
+        segments.append(audio.with_effects(effects).with_start(index * step))
+
+    return CompositeAudioClip(segments).with_duration(target_duration)
