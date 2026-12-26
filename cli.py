@@ -8,6 +8,7 @@ from timeline.beats_timeline_generator import generate_timeline_using_beats
 from timeline.timeline_builder import load_timeline
 from utils.date_utils import get_file_name_with_date
 from utils.config import load_config
+from utils.media_curator import ORDER_MODES, curate_media, print_curation_report
 from utils.media_loader import load_media_files
 
 
@@ -50,6 +51,18 @@ def create_parser():
     parser.add_argument("--subtitle", help="Subtitle shown at the start (overrides config)")
     parser.add_argument("--resolution", type=parse_resolution, help="Output size as WIDTHxHEIGHT")
     parser.add_argument("--fps", type=parse_fps, help="Output frame rate")
+    parser.add_argument(
+        "--order",
+        choices=ORDER_MODES,
+        help="Image order: shuffle, date (EXIF capture time) or scene (similar images together)",
+    )
+    parser.add_argument(
+        "--no-curate",
+        action="store_const",
+        const=False,
+        dest="curate",
+        help="Keep blurry and near-duplicate images",
+    )
     parser.add_argument("--style", choices=STYLE_NAMES, help="Visual style preset")
 
     return parser
@@ -64,6 +77,8 @@ def apply_cli_overrides(config, args):
         "resolution": args.resolution,
         "fps": args.fps,
         "style": args.style,
+        "curate": args.curate,
+        "media_order": args.order,
     }
 
     for key, value in overrides.items():
@@ -138,11 +153,27 @@ def load_or_generate_timeline(args, config, music_path, output_dir, parser):
     media_files = load_media_from_args(args.media, parser)
     print(f"✅ Found {len(media_files)} media files")
 
+    result = curate_media(
+        media_files,
+        order=config["media_order"],
+        drop_blurry=config["curate"],
+        drop_duplicates=config["curate"],
+    )
+    print_curation_report(result)
+    media_files = result.files
+    if not media_files:
+        parser.error("No usable media files left after curation")
+
     generators = {
         "beat": generate_timeline_using_beats,
     }
     generator = generators[resolve_timeline_mode(args, config)]
-    return generator(media_files, str(music_path), output_dir=str(output_dir))
+    return generator(
+        media_files,
+        str(music_path),
+        output_dir=str(output_dir),
+        shuffle=config["media_order"] == "shuffle",
+    )
 
 
 def resolve_title(config, args):

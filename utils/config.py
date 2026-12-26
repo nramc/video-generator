@@ -2,6 +2,8 @@ import json
 import math
 from pathlib import Path
 
+from utils.media_curator import ORDER_MODES
+
 
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[1] / "video-generator.json"
 DEFAULT_VALUES = {
@@ -13,6 +15,8 @@ DEFAULT_VALUES = {
     "fps": 24,
     "timeline_mode": "beat",
     "style": "cinematic",
+    "curate": True,
+    "media_order": "shuffle",
 }
 CONFIG_KEYS = set(DEFAULT_VALUES)
 PATH_KEYS = {"music", "output_dir"}
@@ -73,6 +77,7 @@ def _validate_config(config):
     _validate_fps(config["fps"])
     _validate_timeline_mode(config["timeline_mode"])
     _validate_style(config["style"])
+    _validate_curation(config)
 
 
 def _validate_music(music):
@@ -113,6 +118,13 @@ def _validate_fps(fps):
 def _validate_timeline_mode(timeline_mode):
     if not isinstance(timeline_mode, str) or timeline_mode != "beat":
         raise ValueError("'timeline_mode' must be 'beat'")
+
+
+def _validate_curation(config):
+    if not isinstance(config["curate"], bool):
+        raise ValueError("'curate' must be true or false")
+    if config["media_order"] not in ORDER_MODES:
+        raise ValueError(f"'media_order' must be one of: {', '.join(ORDER_MODES)}")
 
 
 def _validate_style(style):

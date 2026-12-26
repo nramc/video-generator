@@ -12,12 +12,12 @@ from utils.video_normalizer import ensure_valid_video
 
 
 
-def generate_timeline_using_beats(media_files, music_path, output_dir="output"):
+def generate_timeline_using_beats(media_files, music_path, output_dir="output", shuffle=True):
     durations = generate_duration_using_beats(music_path)
 
     intro_media, remaining_media = get_intro_media(media_files)
 
-    timeline = build_timeline(remaining_media, durations[1:])
+    timeline = build_timeline(remaining_media, durations[1:], shuffle=shuffle)
 
 
     if intro_media:
@@ -39,14 +39,15 @@ def save_timeline(timeline, output_path=None, output_dir="output"):
 
     print(f"✅ Timeline saved to {output_path}")
 
-def build_timeline(media_files, durations, max_video_reuse=3):
+def build_timeline(media_files, durations, max_video_reuse=3, shuffle=True):
     timeline = []
 
     images, video_files = split_media_files(media_files)
     videos = load_videos(video_files)
     video_info = prepare_video_info(videos)
 
-    random.shuffle(images)
+    if shuffle:
+        random.shuffle(images)
 
     state = init_state()
 

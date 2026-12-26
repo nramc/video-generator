@@ -1,6 +1,8 @@
 import os
 
-SUPPORTED_EXTENSIONS = (".jpg", ".jpeg", ".png", ".mp4", ".mov", ".mkv")
+IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png")
+VIDEO_EXTENSIONS = (".mp4", ".mov", ".mkv")
+SUPPORTED_EXTENSIONS = IMAGE_EXTENSIONS + VIDEO_EXTENSIONS
 
 
 def load_media_files(folder):
