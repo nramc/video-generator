@@ -1,3 +1,5 @@
+import os
+
 from moviepy import ImageClip, VideoFileClip, concatenate_videoclips, AudioFileClip
 from moviepy.video.fx import CrossFadeIn
 
@@ -20,15 +22,26 @@ def render_video(
     resolution=(1280, 720),
     fps=24,
     style=DEFAULT_STYLE,
+    preview=False,
 ):
     clips = []
+    # a preview never needs source pixels beyond what the small frame can show
+    max_video_size = max(resolution) if preview else None
+    max_image_size = int(1.5 * max(resolution)) if preview else None
 
     for item in timeline:
         if item["type"] == "image":
-            clip = load_image_clip(item["file"], duration=max(2, item["duration"]))
+            clip = load_image_clip(
+                item["file"], duration=max(2, item["duration"]), max_size=max_image_size
+            )
 
         elif item["type"] == "video":
-            clip = safe_subclip(item["file"], item.get("start", 0), item.get("end"))
+            clip = safe_subclip(
+                item["file"],
+                item.get("start", 0),
+                item.get("end"),
+                max_size=max_video_size,
+            )
         else:
             continue
 
@@ -44,7 +57,7 @@ def render_video(
 
         clips.append(clip)
 
-    end_card = get_end_card(resolution=resolution, style=style)
+    end_card = get_end_card(resolution=resolution, style=style, max_size=max_image_size)
     clips.append(end_card)
 
     if style.transition == "crossfade":
@@ -61,7 +74,8 @@ def render_video(
     audio = get_audio_clip(music_path, video.duration)
     final = video.with_audio(audio)
 
-    final.write_videofile(output_path, fps=fps, audio_codec="aac")
+    encoding = {"preset": "ultrafast", "threads": os.cpu_count() or 1} if preview else {}
+    final.write_videofile(output_path, fps=fps, audio_codec="aac", **encoding)
 
 
 
@@ -74,8 +88,16 @@ def focus_in_frame(focus, source_size, resolution, style):
     return x / frame_w, y / frame_h
 
 
-def safe_subclip(file, start=None, end=None):
+def safe_subclip(file, start=None, end=None, max_size=None):
     clip = VideoFileClip(file)
+
+    if max_size and max(clip.size) > max_size:
+        scale = max_size / max(clip.size)
+        width, height = clip.size
+        clip.close()
+        clip = VideoFileClip(
+            file, target_resolution=(round(width * scale), round(height * scale))
+        )
 
     duration = clip.duration
 

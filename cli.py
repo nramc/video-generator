@@ -37,6 +37,19 @@ def parse_fps(value):
     return fps
 
 
+PREVIEW_MAX_WIDTH = 640
+PREVIEW_FPS = 12
+
+
+def preview_resolution(resolution):
+    """Scales down to PREVIEW_MAX_WIDTH, keeping the aspect ratio with even sides."""
+    width, height = resolution
+    if width <= PREVIEW_MAX_WIDTH:
+        return width, height
+    scale = PREVIEW_MAX_WIDTH / width
+    return PREVIEW_MAX_WIDTH, max(2, round(height * scale / 2) * 2)
+
+
 def create_parser():
     parser = argparse.ArgumentParser(description="Local Video Generator CLI")
 
@@ -63,6 +76,11 @@ def create_parser():
         dest="curate",
         help="Keep blurry and near-duplicate images",
     )
+    parser.add_argument(
+        "--preview",
+        action="store_true",
+        help="Fast low-resolution, low-fps draft render (explicit --resolution/--fps still apply)",
+    )
     parser.add_argument("--style", choices=STYLE_NAMES, help="Visual style preset")
 
     return parser
@@ -80,6 +98,12 @@ def apply_cli_overrides(config, args):
         "curate": args.curate,
         "media_order": args.order,
     }
+
+    if args.preview:
+        if args.resolution is None:
+            config["resolution"] = preview_resolution(config["resolution"])
+        if args.fps is None:
+            config["fps"] = min(config["fps"], PREVIEW_FPS)
 
     for key, value in overrides.items():
         if value is None:
@@ -119,7 +143,7 @@ def resolve_output_paths(args, config):
     output_path = (
         Path(args.output).expanduser().resolve()
         if args.output
-        else output_dir / get_file_name_with_date("output.mp4")
+        else output_dir / get_file_name_with_date("preview.mp4" if args.preview else "output.mp4")
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     return output_dir, output_path
@@ -210,6 +234,7 @@ def main(argv=None):
         resolution=config["resolution"],
         fps=config["fps"],
         style=style,
+        preview=args.preview,
     )
     print(f"✅ Video saved to {output_path}")
 

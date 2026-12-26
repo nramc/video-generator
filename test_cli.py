@@ -89,3 +89,36 @@ class CliCurationOptionTests(unittest.TestCase):
         self.assertEqual(curate_media.call_args.kwargs["order"], "date")
         self.assertFalse(curate_media.call_args.kwargs["drop_blurry"])
         self.assertFalse(generate_timeline.call_args.kwargs["shuffle"])
+
+
+class CliPreviewTests(unittest.TestCase):
+    def run_cli(self, *extra):
+        with patch("cli.render_video") as render_video, patch(
+            "cli.generate_timeline_using_beats", return_value=[]
+        ), patch("cli.curate_media", side_effect=keep_all), patch(
+            "cli.load_media_files", return_value=["image.jpg"]
+        ), tempfile.TemporaryDirectory() as directory:
+            cli.main(["--media", directory, *extra])
+        return render_video
+
+    def test_preview_uses_small_fast_settings(self):
+        render_video = self.run_cli("--preview")
+
+        self.assertEqual(render_video.call_args.kwargs["resolution"], (640, 360))
+        self.assertEqual(render_video.call_args.kwargs["fps"], 12)
+        self.assertTrue(render_video.call_args.kwargs["preview"])
+        self.assertIn("preview_", Path(render_video.call_args.args[2]).name)
+
+    def test_explicit_flags_win_over_preview_defaults(self):
+        render_video = self.run_cli("--preview", "--resolution", "800x450", "--fps", "20")
+
+        self.assertEqual(render_video.call_args.kwargs["resolution"], (800, 450))
+        self.assertEqual(render_video.call_args.kwargs["fps"], 20)
+
+    def test_preview_keeps_aspect_ratio_with_even_sides(self):
+        self.assertEqual(cli.preview_resolution((1920, 1080)), (640, 360))
+        self.assertEqual(cli.preview_resolution((1080, 1920)), (640, 1138))
+        self.assertEqual(cli.preview_resolution((320, 240)), (320, 240))
+
+    def test_normal_render_is_not_a_preview(self):
+        self.assertFalse(self.run_cli().call_args.kwargs["preview"])

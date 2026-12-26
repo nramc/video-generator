@@ -37,14 +37,14 @@ Generate a video with the repository defaults:
 python cli.py --media assets
 ```
 
-Use `--config PATH` to layer project settings over `video-generator.json`; only keys present in that file override the repository defaults. Explicit CLI flags override both config files for that run. Config paths are relative to their own config file; command-line paths are relative to the current working directory. `--music`, `--title`, `--subtitle`, `--output`, `--output-dir`, `--resolution WIDTHxHEIGHT`, and `--fps` can be overridden independently. The output directory is created automatically.
+`--preview` renders a fast draft: resolution capped at 640 wide (aspect ratio kept), at most 12 fps, `ultrafast` encoding, sources decoded at reduced size, and a `preview_<timestamp>.mp4` output name. Explicit `--resolution`/`--fps` still win. Use `--config PATH` to layer project settings over `video-generator.json`; only keys present in that file override the repository defaults. Explicit CLI flags override both config files for that run. Config paths are relative to their own config file; command-line paths are relative to the current working directory. `--music`, `--title`, `--subtitle`, `--output`, `--output-dir`, `--resolution WIDTHxHEIGHT`, and `--fps` can be overridden independently. The output directory is created automatically.
 
 `--auto-beat` explicitly selects beat-based generation. The manual `--timeline` option remains available without a media folder.
 
 There is no configured build or lint command. Run the focused config and CLI tests with:
 
 ```bash
-dev/bin/python -m unittest -v test_config test_cli test_styles
+dev/bin/python -m unittest -v test_config test_cli test_styles test_focus test_media_curator test_renderer
 ```
 
 Run one test with:

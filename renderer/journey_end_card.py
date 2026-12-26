@@ -9,10 +9,10 @@ from utils.effects_utils import apply_color_grade
 END_CARD_PATH = Path(__file__).resolve().parents[1] / "resources/branding/journey-end-card.png"
 
 
-def get_end_card(resolution=(1280, 720), style=DEFAULT_STYLE):
+def get_end_card(resolution=(1280, 720), style=DEFAULT_STYLE, max_size=None):
     duration = 5.0
 
-    clip = load_image_clip(str(END_CARD_PATH), duration=duration)
+    clip = load_image_clip(str(END_CARD_PATH), duration=duration, max_size=max_size)
     clip = apply_color_grade(clip, style)
     clip = clip.with_effects([
         Resize(lambda t: 1 + (style.end_card_zoom - 1) * smoothstep(t / duration))
