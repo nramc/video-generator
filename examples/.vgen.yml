@@ -1,0 +1,66 @@
+# Example project settings. Copy this file into your media folder as ".vgen.yml"
+# and keep only the lines you want to change; everything else uses the defaults.
+# Every property below is optional. Command-line flags override this file.
+# Paths are relative to this file.
+
+# --- Text overlay -----------------------------------------------------------
+title: Goa Trip              # default: the folder name
+subtitle: Summer 2026        # default: none
+
+# --- Music ------------------------------------------------------------------
+# Default: an audio file directly in this folder, else resources/music/music.mp3
+music: songs/theme.mp3
+
+audio:
+  start: auto                # auto = skip leading silence, start on a beat | seconds to skip, then snap to a beat | 0 = from the track start
+  fade_in: 0.5               # seconds; 0 = off
+  fade_out: 2.0              # seconds; 0 = off. Short music also loops with a crossfade.
+  loudness: null             # target LUFS for the music, e.g. -16 (clip sounds follow it); null = music untouched, clips match it
+  duck: 0.2                  # music volume while a keep_audio clip plays: 0 (silent) to 1 (unchanged)
+
+# --- Pacing -----------------------------------------------------------------
+pacing:
+  mode: energy               # energy = shorter clips in loud parts, longer in quiet ones | fixed = one clip per bar
+  downbeats: true            # start the video on the first bar line (strong beat) instead of any beat
+  bar_beats: 4               # beats per bar (2-8); 4 for most pop/rock/electronic, 3 for waltzes
+
+# --- Output -----------------------------------------------------------------
+output_dir: renders          # default: the tool's "output" folder
+resolution: [1280, 720]      # [width, height]; e.g. [1080, 1920] for portrait
+fps: 24
+
+# --- Look -------------------------------------------------------------------
+style: cinematic             # cinematic | postcard | retro-film | beat-pop
+timeline_mode: beat          # only "beat" is available
+
+# --- Media selection --------------------------------------------------------
+curate: true                 # drop blurry and near-duplicate images
+media_order: shuffle         # shuffle | date (EXIF capture time) | scene (similar images together)
+video_highlights: true       # pick the best part of long videos (motion, sharpness, audio)
+seed: 42                     # same inputs + same seed = same video; null = a new random video each run (the seed used is printed)
+
+# --- Per-file rules ---------------------------------------------------------
+# Shortcut: play these videos as one uncut shot (file name or glob).
+whole:
+  - clip1.mp4
+
+# Shortcuts: place media at the start, in the middle of the music, or at the very end
+# (images or videos; file name or glob, one or a list).
+intro: cover.jpg
+middle: [drone*.mov]
+outro: goodbye.jpg
+
+# General form. "match" is a pattern or a list of patterns:
+#   no "/"   -> matches the file name anywhere   (clip1.mp4, *.mov)
+#   with "/" -> matches the path from this folder (day2/*.mp4, **/drone*.mp4)
+# Later rules override earlier ones. Options (videos only):
+#   whole: true       play the video as one uncut shot
+#   keep_audio: true  play the video's own sound and lower the music meanwhile
+# Options (images and videos):
+#   position: intro | middle | outro   same as the shortcuts above
+rules:
+  - match: [day2/*.mp4, drone*.mov]
+    whole: true
+    keep_audio: true
+  - match: day2/clip9.mp4
+    whole: false

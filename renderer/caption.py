@@ -8,7 +8,7 @@ from moviepy.video.fx import FadeIn
 from renderer.styles import DEFAULT_STYLE
 
 
-FONT_DIRECTORY = Path(__file__).resolve().parents[1] / "assets/fonts/dejavu-sans"
+FONT_DIRECTORY = Path(__file__).resolve().parents[1] / "resources/fonts/dejavu-sans"
 
 
 def add_title_overlay(clip, title, subtitle=None, duration=5, style=DEFAULT_STYLE):

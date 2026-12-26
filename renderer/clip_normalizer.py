@@ -5,14 +5,15 @@ import numpy as np
 from renderer.styles import DEFAULT_STYLE
 
 
-def normalize_clip(clip, resolution=(1280, 720), style=DEFAULT_STYLE):
+def fit_size(source_size, resolution, style=DEFAULT_STYLE):
+    w, h = source_size
     target_w, target_h = resolution
-    w, h = clip.size
-
-    # scale clip
     scale = min(target_w / w, target_h / h) * style.media_scale
-    new_w = int(w * scale)
-    new_h = int(h * scale)
+    return int(w * scale), int(h * scale)
+
+
+def normalize_clip(clip, resolution=(1280, 720), style=DEFAULT_STYLE):
+    new_w, new_h = fit_size(clip.size, resolution, style)
 
     clip = clip.resized((new_w, new_h))
 
