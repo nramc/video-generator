@@ -59,6 +59,27 @@ class AudioFadeTests(unittest.TestCase):
             self.assertAlmostEqual(clip.duration, 2)
 
 
+class MusicStartTests(unittest.TestCase):
+    def test_music_begins_at_the_start_offset(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "late.wav")
+            tone = 0.8 * np.sin(2 * np.pi * 440 * np.arange(6 * RATE) / RATE)
+            wavfile.write(path, RATE, np.concatenate([np.zeros(2 * RATE), tone]).astype(np.float32))
+
+            from_start = get_audio_clip(path, 4)
+            from_offset = get_audio_clip(path, 4, music_start=2.0)
+
+            self.assertLess(peak(from_start, 0, 1.5), 0.01)
+            self.assertGreater(peak(from_offset, 0, 0.5), 0.5)
+            self.assertAlmostEqual(from_offset.duration, 4)
+
+    def test_offset_past_the_end_of_the_track_is_ignored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            clip = get_audio_clip(write_tone(directory, 3), 3, music_start=10)
+
+            self.assertAlmostEqual(clip.duration, 3)
+
+
 class DuckingTests(unittest.TestCase):
     def test_gain_is_low_inside_the_clip_full_outside_and_ramps_smoothly(self):
         gain = duck_gain([0, 4.75, 5.5, 8, 11.25, 20], [(5, 11)], level=0.2, ramp=0.5)

@@ -24,7 +24,7 @@ DEFAULT_VALUES = {
     "media_order": "shuffle",
     "video_highlights": True,
     "rules": [],
-    "audio": {"fade_in": 0.5, "fade_out": 2.0, "duck": 0.2},
+    "audio": {"fade_in": 0.5, "fade_out": 2.0, "duck": 0.2, "start": "auto"},
 }
 CONFIG_KEYS = set(DEFAULT_VALUES)
 PATH_KEYS = {"music", "output_dir"}
@@ -198,7 +198,7 @@ def _validate_curation(config):
         raise ValueError(f"'media_order' must be one of: {', '.join(ORDER_MODES)}")
 
 
-AUDIO_OPTIONS = ("fade_in", "fade_out", "duck")
+AUDIO_OPTIONS = ("fade_in", "fade_out", "duck", "start")
 
 
 def _validate_audio(audio):
@@ -210,13 +210,16 @@ def _validate_audio(audio):
             f"Unknown 'audio' option(s): {', '.join(sorted(unknown))}; supported: {', '.join(AUDIO_OPTIONS)}"
         )
     for key, value in audio.items():
+        if key == "start" and value == "auto":
+            continue
         if (
             isinstance(value, bool)
             or not isinstance(value, (int, float))
             or not math.isfinite(value)
             or value < 0
         ):
-            raise ValueError(f"'audio.{key}' must be a number, 0 or more")
+            extra = " (or 'auto')" if key == "start" else ""
+            raise ValueError(f"'audio.{key}' must be a number, 0 or more{extra}")
     if audio["duck"] > 1:
         raise ValueError("'audio.duck' is a music volume between 0 (silent) and 1 (unchanged)")
 

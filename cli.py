@@ -4,6 +4,7 @@ from pathlib import Path
 
 from renderer.renderer import render_video
 from renderer.styles import STYLE_NAMES, get_style
+from timeline.beat_detector import analyze_music, find_music_start
 from timeline.beats_timeline_generator import generate_timeline_using_beats
 from timeline.timeline_builder import load_timeline
 from utils.date_utils import get_file_name_with_date
@@ -50,6 +51,12 @@ def parse_seconds(value):
     if not math.isfinite(seconds) or seconds < 0:
         raise argparse.ArgumentTypeError("must be a number of seconds, 0 or more")
     return seconds
+
+
+def parse_music_start(value):
+    if value.strip().lower() == "auto":
+        return "auto"
+    return parse_seconds(value)
 
 
 PREVIEW_MAX_WIDTH = 640
@@ -118,6 +125,11 @@ def create_parser():
     parser.add_argument("--fade-in", type=parse_seconds, help="Music fade-in in seconds (0 = off)")
     parser.add_argument("--fade-out", type=parse_seconds, help="Music fade-out in seconds (0 = off)")
     parser.add_argument(
+        "--music-start",
+        type=parse_music_start,
+        help="Where the music begins: 'auto' (skip leading silence, start on a beat), seconds, or 0 for the track start",
+    )
+    parser.add_argument(
         "--preview",
         action="store_true",
         help="Fast low-resolution, low-fps draft render (explicit --resolution/--fps still apply)",
@@ -147,7 +159,7 @@ def apply_cli_overrides(config, args):
         if args.fps is None:
             config["fps"] = min(config["fps"], PREVIEW_FPS)
 
-    for key, value in (("fade_in", args.fade_in), ("fade_out", args.fade_out)):
+    for key, value in (("fade_in", args.fade_in), ("fade_out", args.fade_out), ("start", args.music_start)):
         if value is not None:
             config["audio"] = {**config["audio"], key: value}
 
@@ -233,8 +245,11 @@ def resolve_timeline_mode(args, config):
 
 
 def load_or_generate_timeline(args, config, music_path, output_dir, parser):
+    audio_options = dict(config["audio"])
+    music_start_setting = audio_options["start"]
     if args.timeline:
-        return load_timeline(args.timeline)
+        music_start = find_music_start(str(music_path), music_start_setting)
+        return load_timeline(args.timeline), music_start
 
     media_files = load_media_from_args(args.media, parser)
     print(f"✅ Found {len(media_files)} media files")
@@ -255,7 +270,8 @@ def load_or_generate_timeline(args, config, music_path, output_dir, parser):
     }
     generator = generators[resolve_timeline_mode(args, config)]
     media_options = resolve_media_flags(args, config, media_files)
-    return generator(
+    grid = analyze_music(str(music_path), music_start_setting)
+    timeline = generator(
         media_files,
         str(music_path),
         output_dir=str(output_dir),
@@ -263,7 +279,9 @@ def load_or_generate_timeline(args, config, music_path, output_dir, parser):
         highlights=config["video_highlights"],
         whole_videos=media_options["whole"],
         keep_audio_videos=media_options["keep_audio"],
+        durations=grid.durations,
     )
+    return timeline, grid.start
 
 
 VIDEO_ONLY_OPTIONS = {
@@ -318,7 +336,7 @@ def main(argv=None):
     resolve_media_arg(args, parser)
     config, music_path, style = load_runtime_config(args, parser)
     output_dir, output_path = resolve_output_paths(args, config)
-    timeline = load_or_generate_timeline(args, config, music_path, output_dir, parser)
+    timeline, music_start = load_or_generate_timeline(args, config, music_path, output_dir, parser)
 
     if timeline is None:
         parser.error("Timeline generation did not return a timeline")
@@ -335,7 +353,8 @@ def main(argv=None):
         fps=config["fps"],
         style=style,
         preview=args.preview,
-        audio_fades=config["audio"],
+        audio_fades={key: value for key, value in config["audio"].items() if key != "start"},
+        music_start=music_start,
     )
     print(f"✅ Video saved to {output_path}")
 

@@ -32,6 +32,7 @@ def render_video(
     style=DEFAULT_STYLE,
     preview=False,
     audio_fades=None,
+    music_start=0.0,
 ):
     clips = []
     kept_audio = []  # (index in clips, the clip's own sound)
@@ -93,6 +94,7 @@ def render_video(
     audio = get_audio_clip(
         music_path,
         video.duration,
+        music_start=music_start,
         duck_intervals=[(sound.start, sound.end) for sound in clip_sounds],
         duck_level=duck_level,
         **audio_options,
@@ -152,12 +154,15 @@ def get_audio_clip(
     fade_out=0.0,
     duck_intervals=(),
     duck_level=DEFAULT_DUCK,
+    music_start=0.0,
 ):
     """
     Fits the music to the video: trims it, or loops it with a crossfade at each
     loop point, then applies the fade-in and fade-out.
     """
     audio = AudioFileClip(music_path)
+    if 0 < music_start < audio.duration:
+        audio = audio.subclipped(music_start)
 
     if audio.duration >= target_duration:
         track = audio.subclipped(0, target_duration)

@@ -21,8 +21,10 @@ def generate_timeline_using_beats(
     highlights=True,
     whole_videos=(),
     keep_audio_videos=(),
+    durations=None,
 ):
-    durations = generate_duration_using_beats(music_path)
+    if durations is None:
+        durations = generate_duration_using_beats(music_path)
     whole_videos = set(whole_videos)
 
     intro_media, remaining_media = get_intro_media(media_files)

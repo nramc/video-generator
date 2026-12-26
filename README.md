@@ -83,6 +83,23 @@ python cli.py path/to/trip --whole speech.mp4 --keep-audio speech.mp4
 
 A video without an audio track prints a warning and plays silently. Clip volumes are not normalized yet, so a very quiet recording stays quiet.
 
+#### Music start point
+
+By default (`audio.start: auto`) the music skips any silence at the start of the track and begins on its first beat, so the first image lands on a beat and every cut stays on the beat grid. Without this, cuts drift away from the beats by however long the track's lead-in is (about 1s on the sample track).
+
+```yaml
+audio:
+  start: auto    # skip leading silence, start on the next beat (default)
+  # start: 12.5  # skip the first 12.5s (e.g. a quiet intro), then start on the next beat
+  # start: 0     # play the track from its very beginning, no beat snapping
+```
+
+```bash
+python cli.py path/to/trip --music-start 12.5
+```
+
+With `--timeline`, the same setting is applied (the music is re-analysed), so replaying a saved generated timeline stays in sync; use `--music-start 0` for a hand-written timeline that expects the track from its beginning.
+
 #### Audio fades
 
 The music fades in over 0.5s and fades out over the last 2s of the video (the end card). Music shorter than the video loops with a 1s crossfade at each loop point instead of a hard cut. Change it in `.vgen.yml` or with flags (`0` turns a fade off); the two values are independent:

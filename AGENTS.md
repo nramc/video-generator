@@ -44,7 +44,7 @@ python cli.py --media assets
 There is no configured build or lint command. Run the focused config and CLI tests with:
 
 ```bash
-dev/bin/python -m unittest -v test_config test_cli test_styles test_focus test_media_curator test_renderer test_video_highlights test_media_rules test_whole_video test_audio
+dev/bin/python -m unittest -v test_config test_cli test_styles test_focus test_media_curator test_renderer test_video_highlights test_media_rules test_whole_video test_audio test_beat_detector
 ```
 
 Run one test with:
@@ -71,4 +71,4 @@ It analyzes `resources/music/music.mp3` and prints sample beat-derived durations
 - Keep MoviePy calls compatible with the pinned MoviePy 2.2.1 API, which uses immutable-style `with_*` methods and `with_effects`.
 - App-owned files live in `resources/` (`resources/fonts`, `resources/branding/` for the end card) and are resolved relative to the code, not the working directory. `assets/` holds only sample user media (images, videos, music) for testing; keep app-owned files out of it, because media discovery scans folders recursively and anything there would appear in the video.
 - Invalid videos may be re-encoded by `utils/video_normalizer.py` into a neighboring `_fixed.mp4` file; the source is not deleted.
-- Music handling is `get_audio_clip` in `renderer/renderer.py`: trim, or loop with a 1s crossfade (`loop_with_crossfade`), then fade-in/out from the `audio` config (`fade_in`, `fade_out`; defaults 0.5s/2s, merged per key across config layers; `--fade-in`/`--fade-out` override). The renderer takes `clip.audio` of `keep_audio` entries before the visual effects (which drop it), places it at the clip's start (`place_clip_audio`), and ducks the music with `renderer/audio_mix.py` (`audio.duck`, default 0.2, 0.5s smoothstep ramps); all other clip audio is dropped.
+- Music start (`audio.start`, `--music-start`) is resolved by `analyze_music` in `timeline/beat_detector.py`: `"auto"` skips leading silence (below -40 dB), a number skips that many seconds, and the music then starts on the next detected beat, with clip durations computed from that beat so cuts land on beats; `0` is the legacy behaviour. The offset is returned to `cli.py` and passed to `render_video(music_start=...)`; `--timeline` runs recompute it with `find_music_start`. Music handling is `get_audio_clip` in `renderer/renderer.py`: trim, or loop with a 1s crossfade (`loop_with_crossfade`), then fade-in/out from the `audio` config (`fade_in`, `fade_out`; defaults 0.5s/2s, merged per key across config layers; `--fade-in`/`--fade-out` override). The renderer takes `clip.audio` of `keep_audio` entries before the visual effects (which drop it), places it at the clip's start (`place_clip_audio`), and ducks the music with `renderer/audio_mix.py` (`audio.duck`, default 0.2, 0.5s smoothstep ramps); all other clip audio is dropped.

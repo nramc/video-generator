@@ -1,10 +1,23 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import addModuleCleanup
 from unittest.mock import patch
 
 import cli
+from timeline.beat_detector import MusicGrid
 from utils.media_curator import CurationResult
+
+
+def setUpModule():
+    # beat analysis needs real audio; every test here uses placeholder music files
+    for target, value in (
+        ("cli.analyze_music", MusicGrid([3.0], 0.0)),
+        ("cli.find_music_start", 0.0),
+    ):
+        patcher = patch(target, return_value=value)
+        patcher.start()
+        addModuleCleanup(patcher.stop)
 
 
 def keep_all(media_files, **_):
@@ -256,6 +269,27 @@ class CliAudioTests(unittest.TestCase):
         self.assertEqual(self.fades("--fade-out", "0"), {"fade_in": 0.5, "fade_out": 0.0, "duck": 0.2})
         with self.assertRaises(SystemExit):
             self.fades("--fade-in", "-1")
+
+    def test_music_start_setting_and_flag_reach_the_renderer(self):
+        with patch("cli.render_video") as render_video, patch(
+            "cli.generate_timeline_using_beats", return_value=[]
+        ) as generate_timeline, patch("cli.curate_media", side_effect=keep_all), patch(
+            "cli.load_media_files", return_value=["a.jpg"]
+        ), patch("cli.analyze_music", return_value=MusicGrid([4.0, 4.0], 1.5)) as analyze, tempfile.TemporaryDirectory() as directory:
+            cli.main([directory])
+            self.assertEqual(analyze.call_args.args[1], "auto")
+            self.assertEqual(render_video.call_args.kwargs["music_start"], 1.5)
+            self.assertEqual(generate_timeline.call_args.kwargs["durations"], [4.0, 4.0])
+            self.assertNotIn("start", render_video.call_args.kwargs["audio_fades"])
+
+            cli.main([directory, "--music-start", "0"])
+            self.assertEqual(analyze.call_args.args[1], 0.0)
+
+            cli.main([directory, "--music-start", "12.5"])
+            self.assertEqual(analyze.call_args.args[1], 12.5)
+
+            with self.assertRaises(SystemExit):
+                cli.main([directory, "--music-start", "soon"])
 
 
 if __name__ == "__main__":
