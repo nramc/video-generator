@@ -271,6 +271,27 @@ class CliPositionTests(unittest.TestCase):
         )
 
 
+class CliSeedTests(unittest.TestCase):
+    def seed_for(self, *extra, config=""):
+        with patch("cli.render_video"), patch(
+            "cli.generate_timeline_using_beats", return_value=[]
+        ) as generate_timeline, patch("cli.curate_media", side_effect=keep_all), tempfile.TemporaryDirectory() as directory:
+            media = Path(directory).resolve()
+            (media / ".vgen.yml").write_text(config)
+            with patch("cli.load_media_files", return_value=[str(media / "a.jpg")]):
+                cli.main([str(media), *extra])
+        return generate_timeline.call_args.kwargs["seed"]
+
+    def test_flag_overrides_config_and_a_seed_is_always_chosen(self):
+        self.assertEqual(self.seed_for("--seed", "7", config="seed: 3\n"), 7)
+        self.assertEqual(self.seed_for(config="seed: 3\n"), 3)
+        self.assertIsInstance(self.seed_for(), int)
+
+    def test_invalid_seed_is_rejected(self):
+        with self.assertRaises(SystemExit):
+            self.seed_for("--seed", "-1")
+
+
 class CliAudioTests(unittest.TestCase):
     def fades(self, *extra):
         with patch("cli.render_video") as render_video, patch(

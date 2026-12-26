@@ -23,6 +23,7 @@ DEFAULT_VALUES = {
     "style": "cinematic",
     "curate": True,
     "media_order": "shuffle",
+    "seed": None,
     "video_highlights": True,
     "rules": [],
     "pacing": dict(DEFAULT_PACING),
@@ -158,6 +159,7 @@ def _validate_config(config):
     _validate_timeline_mode(config["timeline_mode"])
     _validate_style(config["style"])
     _validate_curation(config)
+    _validate_seed(config["seed"])
     _validate_audio(config["audio"])
     _validate_pacing(config["pacing"])
 
@@ -243,6 +245,11 @@ def _validate_audio(audio):
             raise ValueError(f"'audio.{key}' must be a number, 0 or more{extra}")
     if audio["duck"] > 1:
         raise ValueError("'audio.duck' is a music volume between 0 (silent) and 1 (unchanged)")
+
+
+def _validate_seed(seed):
+    if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int) or seed < 0):
+        raise ValueError("'seed' must be a whole number, 0 or more, or null (a new random seed each run)")
 
 
 def _validate_pacing(pacing):

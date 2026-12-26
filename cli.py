@@ -1,5 +1,6 @@
 import argparse
 import math
+import random
 from pathlib import Path
 
 from renderer.renderer import render_video
@@ -53,6 +54,16 @@ def parse_seconds(value):
     if not math.isfinite(seconds) or seconds < 0:
         raise argparse.ArgumentTypeError("must be a number of seconds, 0 or more")
     return seconds
+
+
+def parse_seed(value):
+    try:
+        seed = int(value)
+    except ValueError:
+        seed = -1
+    if seed < 0:
+        raise argparse.ArgumentTypeError("seed must be a whole number, 0 or more")
+    return seed
 
 
 def parse_music_start(value):
@@ -143,6 +154,11 @@ def create_parser():
         help="Where the music begins: 'auto' (skip leading silence, start on a beat), seconds, or 0 for the track start",
     )
     parser.add_argument(
+        "--seed",
+        type=parse_seed,
+        help="Repeat a video: the same inputs and seed give the same selection and order (printed on every run)",
+    )
+    parser.add_argument(
         "--pacing",
         choices=PACING_MODES,
         help="Clip length: 'energy' (shorter in loud parts, longer in quiet ones) or 'fixed' (every bar)",
@@ -169,6 +185,7 @@ def apply_cli_overrides(config, args):
         "curate": args.curate,
         "media_order": args.order,
         "video_highlights": args.video_highlights,
+        "seed": args.seed,
     }
 
     if args.preview:
@@ -291,6 +308,10 @@ def load_or_generate_timeline(args, config, music_path, output_dir, parser):
     }
     generator = generators[resolve_timeline_mode(args, config)]
     media_options = resolve_media_flags(args, config, media_files)
+    seed = config["seed"]
+    if seed is None:
+        seed = random.SystemRandom().randrange(2**32)
+    print(f"🎲 Seed: {seed} (use --seed {seed} to repeat this video)")
     grid = analyze_music(str(music_path), music_start_setting, config["pacing"])
     timeline = generator(
         media_files,
@@ -302,6 +323,7 @@ def load_or_generate_timeline(args, config, music_path, output_dir, parser):
         positions=media_options["positions"],
         keep_audio_videos=media_options["keep_audio"],
         durations=grid.durations,
+        seed=seed,
     )
     return timeline, grid.start
 

@@ -1,4 +1,5 @@
 import os
+import random
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -81,6 +82,21 @@ class WholeVideoTimelineTests(unittest.TestCase):
         whole, timeline = self.build(whole_first=True)
 
         self.assertEqual(timeline[0]["file"], whole)
+
+
+class SeededTimelineTests(WholeVideoTimelineTests):
+    def build_seeded(self, seed, files):
+        with patch("timeline.beats_timeline_generator.analyze_video", return_value=None):
+            return build_timeline(files, [3.0] * 12, rng=random.Random(seed))
+
+    def test_same_seed_gives_the_same_timeline_and_other_seeds_differ(self):
+        files = [self.make_video("a.mp4", 20), self.make_video("b.mp4", 20)]
+        files += [self.make_image(f"img{n}.png") for n in range(12)]
+
+        first = self.build_seeded(1, files)
+
+        self.assertEqual(first, self.build_seeded(1, files))
+        self.assertTrue(any(first != self.build_seeded(seed, files) for seed in range(2, 8)))
 
 
 class KeepAudioMarkingTests(unittest.TestCase):

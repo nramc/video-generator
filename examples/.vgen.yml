@@ -37,6 +37,7 @@ timeline_mode: beat          # only "beat" is available
 curate: true                 # drop blurry and near-duplicate images
 media_order: shuffle         # shuffle | date (EXIF capture time) | scene (similar images together)
 video_highlights: true       # pick the best part of long videos (motion, sharpness, audio)
+seed: 42                     # same inputs + same seed = same video; null = a new random video each run (the seed used is printed)
 
 # --- Per-file rules ---------------------------------------------------------
 # Shortcut: play these videos as one uncut shot (file name or glob).

@@ -24,6 +24,7 @@ def generate_timeline_using_beats(
     keep_audio_videos=(),
     durations=None,
     positions=None,
+    seed=None,
 ):
     if durations is None:
         durations = generate_duration_using_beats(music_path)
@@ -48,6 +49,7 @@ def generate_timeline_using_beats(
             whole_videos=whole_videos,
             whole_first=True,
             positions=positions,
+            rng=random.Random(seed),
         )
     else:
         timeline = build_timeline(
@@ -57,6 +59,7 @@ def generate_timeline_using_beats(
             highlights=highlights,
             whole_videos=whole_videos,
             positions=positions,
+            rng=random.Random(seed),
         )
         if intro_media:
             intro_entry = create_intro_entry(intro_media, duration=durations[0])
@@ -91,6 +94,7 @@ def build_timeline(
     whole_videos=(),
     whole_first=False,
     positions=None,
+    rng=random,
 ):
     timeline = []
     positions = positions or {}
@@ -133,7 +137,7 @@ def build_timeline(
     plan = dict(plan)
 
     if shuffle:
-        random.shuffle(images)
+        rng.shuffle(images)
 
     state = init_state()
 
@@ -156,7 +160,7 @@ def build_timeline(
             grid_time += nominal if index < len(durations) else 0.0
             index += 1
             if file in video_info:
-                start, end, score = select_video_segment(file, duration, video_info, state)
+                start, end, score = select_video_segment(file, duration, video_info, state, rng)
                 update_video_state(file, duration, start, end, state)
                 timeline.append(create_video_entry(file, start, end, score))
             else:
@@ -192,7 +196,7 @@ def build_timeline(
         carry = adjusted - duration
         index += 1
 
-        use_video = should_use_video(duration, videos)
+        use_video = should_use_video(duration, videos, rng)
 
         # ✅ IMAGE
         if not use_video:
@@ -207,7 +211,8 @@ def build_timeline(
             videos,
             video_info,
             state,
-            max_video_reuse
+            max_video_reuse,
+            rng,
         )
 
         if not entry and use_video:
@@ -296,14 +301,14 @@ def init_state():
         "video_segments_used": {}
     }
 
-def should_use_video(duration, videos):
+def should_use_video(duration, videos, rng=random):
     if not videos:
         return False
 
     # probability increases with duration
     prob = min(1.0, max(0.2, duration / 5.0))
 
-    return random.random() < prob
+    return rng.random() < prob
 
 def get_next_image(images, state, duration):
     if state["image_index"] >= len(images):
@@ -318,15 +323,15 @@ def get_next_image(images, state, duration):
         "duration": duration
     }
 
-def process_video_clip(duration, videos, video_info, state, max_video_reuse):
+def process_video_clip(duration, videos, video_info, state, max_video_reuse, rng=random):
     pool = build_weighted_pool(videos, video_info, state, max_video_reuse)
 
     if not pool:
         return None
 
-    file = select_video_file(pool)
+    file = select_video_file(pool, rng)
 
-    start, end, score = select_video_segment(file, duration, video_info, state)
+    start, end, score = select_video_segment(file, duration, video_info, state, rng)
 
     update_video_state(file, duration, start, end, state)
 
@@ -357,13 +362,13 @@ def build_weighted_pool(videos, video_info, state, max_video_reuse):
 
     return pool
 
-def select_video_file(pool):
+def select_video_file(pool, rng=random):
     files = [f for f, _ in pool]
     weights = [w for _, w in pool]
 
-    return random.choices(files, weights=weights, k=1)[0]
+    return rng.choices(files, weights=weights, k=1)[0]
 
-def select_video_segment(file, duration, video_info, state):
+def select_video_segment(file, duration, video_info, state, rng=random):
     video_length = video_info[file]["duration"]
 
     max_start = max(0, video_length - duration)
@@ -381,7 +386,7 @@ def select_video_segment(file, duration, video_info, state):
     best_score = -1
 
     for _ in range(6):
-        candidate = random.uniform(0, max_start) if max_start > 0 else 0
+        candidate = rng.uniform(0, max_start) if max_start > 0 else 0
 
         if not used_segments:
             return candidate, candidate + duration, None

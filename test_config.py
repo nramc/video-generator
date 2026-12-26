@@ -163,6 +163,19 @@ class LoadConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "position"):
                 load_config(default_config_path=default_path, project_dir=root)
 
+    def test_seed_must_be_a_non_negative_integer_or_null(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            default_path = root / "video-generator.json"
+            default_path.write_text("{}", encoding="utf-8")
+            (root / ".vgen.yml").write_text("seed: 42\n", encoding="utf-8")
+            self.assertEqual(load_config(default_config_path=default_path, project_dir=root)["seed"], 42)
+
+            for bad in ("-1", "1.5", "abc", "true"):
+                (root / ".vgen.yml").write_text(f"seed: {bad}\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "'seed'"):
+                    load_config(default_config_path=default_path, project_dir=root)
+
     def test_pacing_merges_per_key_and_is_validated(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)

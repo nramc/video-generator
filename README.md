@@ -132,6 +132,16 @@ python cli.py path/to/trip --pacing fixed
 
 The console reports the result, e.g. `Pacing follows the music's energy: 28 fast, 13 normal, 7 slow clips`. With `audio.start: 0` the track is used from its beginning and downbeat snapping is skipped.
 
+#### Repeatable videos (seed)
+
+Image order, video choice and clip segments involve random choices. Every run prints its seed:
+
+```
+🎲 Seed: 1830274655 (use --seed 1830274655 to repeat this video)
+```
+
+Run again with `--seed 1830274655` (or `seed: 1830274655` in `.vgen.yml`) and the same media folder, music and settings give the same selection, order and cuts. Without a seed, each run is a new random variation, so you can re-run until you like one and then lock it in with its seed. Changing the media files, music or any setting changes the result, even with the same seed. A saved timeline (`--timeline`) always replays exactly.
+
 #### Audio fades
 
 The music fades in over 0.5s and fades out over the last 2s of the video (the end card). Music shorter than the video loops with a 1s crossfade at each loop point instead of a hard cut. Change it in `.vgen.yml` or with flags (`0` turns a fade off); the two values are independent:
