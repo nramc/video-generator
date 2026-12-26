@@ -60,6 +60,8 @@ rules:
     whole: true
 ```
 
+A fully commented example with every property is in [`examples/vgen.example.yml`](examples/vgen.example.yml); copy it into your folder as `.vgen.yml` and keep only the lines you need.
+
 Invalid keys or rules fail with a clear error. `--media FOLDER` still works and is the same input as the folder argument.
 
 #### Precedence
@@ -78,21 +80,19 @@ Special cases:
 - **Music:** flag `--music` > `music:` in `.vgen.yml` > an audio file directly in the project folder > `music` from `--config` / `video-generator.json` (default: `resources/music/music.mp3`).
 - **Title:** flag > `.vgen.yml` / config `title` > the folder name.
 - **Paths** in a config file are relative to that file; paths on the command line are relative to the current directory.
-- **Per-file rules** (`whole`) apply in this order, later wins: `media-rules.json` (or `--rules` / `media_rules`) < `rules:` / `whole:` in the config layers < `--whole` flags. A `rules:` list in a higher config layer replaces, not extends, the one from a lower layer.
+- **Per-file rules** (`whole`) apply in this order, later wins: `rules:` / `whole:` from the config layers (lowest to highest) < `--whole` flags. A `rules:` list in a higher config layer replaces, not extends, the one from a lower layer.
 - `--preview` lowers resolution and fps unless you pass `--resolution` / `--fps` explicitly.
 
 ### Media rules (per-file instructions)
 
-To play a video as one uncut shot, use `--whole clip1.mp4` (repeatable; a file name or glob), or put rules in a `media-rules.json` file in the media folder (found automatically), or pass `--rules PATH` / set `"media_rules"` in a config file. The same file can be reused for any media and extended with more options later:
+To play a video as one uncut shot, use `--whole clip1.mp4` (repeatable; a file name or glob) or add rules to the folder's `.vgen.yml`:
 
-```json
-{
-  "version": 1,
-  "rules": [
-    {"match": ["clip1.mp4", "day2/*.mp4"], "whole": true},
-    {"match": "day2/clip9.mp4", "whole": false}
-  ]
-}
+```yaml
+rules:
+  - match: [clip1.mp4, day2/*.mp4]
+    whole: true
+  - match: day2/clip9.mp4
+    whole: false
 ```
 
 `match` is one pattern or a list. A pattern without `/` matches the file name anywhere; one with `/` matches the path from the media folder. Later rules override earlier ones, unknown options are rejected, and patterns that match nothing are reported. A whole video appears exactly once, spread across the music, and the clips after it re-sync to the beat grid. `whole` applies to videos only.

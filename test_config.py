@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from utils.config import load_config
+from utils.config import DEFAULT_VALUES, load_config
 
 
 class LoadConfigTests(unittest.TestCase):
@@ -90,6 +90,21 @@ class LoadConfigTests(unittest.TestCase):
             (root / ".vgen.yml").write_text("rules:\n  - match: a.mp4\n    loop: true\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Unknown option 'loop'"):
                 load_config(default_config_path=default_path, project_dir=root)
+
+    def test_example_project_file_is_valid_and_sets_every_option(self):
+        example = Path(__file__).parent / "examples" / "vgen.example.yml"
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            folder = Path(temporary_directory)
+            (folder / ".vgen.yml").write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
+
+            config = load_config(project_dir=folder)
+
+        documented = set(DEFAULT_VALUES) | {"whole"}
+        text = example.read_text(encoding="utf-8")
+        for key in documented:
+            self.assertIn(f"{key}:", text, f"{key} missing from the example")
+        self.assertEqual(config["style"], "cinematic")
+        self.assertEqual(len(config["rules"]), 3)
 
 
 if __name__ == "__main__":

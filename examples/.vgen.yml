@@ -1,0 +1,41 @@
+# Example project settings. Copy this file into your media folder as ".vgen.yml"
+# and keep only the lines you want to change; everything else uses the defaults.
+# Every property below is optional. Command-line flags override this file.
+# Paths are relative to this file.
+
+# --- Text overlay -----------------------------------------------------------
+title: Goa Trip              # default: the folder name
+subtitle: Summer 2026        # default: none
+
+# --- Music ------------------------------------------------------------------
+# Default: an audio file directly in this folder, else resources/music/music.mp3
+music: songs/theme.mp3
+
+# --- Output -----------------------------------------------------------------
+output_dir: renders          # default: the tool's "output" folder
+resolution: [1280, 720]      # [width, height]; e.g. [1080, 1920] for portrait
+fps: 24
+
+# --- Look -------------------------------------------------------------------
+style: cinematic             # cinematic | postcard | retro-film | beat-pop
+timeline_mode: beat          # only "beat" is available
+
+# --- Media selection --------------------------------------------------------
+curate: true                 # drop blurry and near-duplicate images
+media_order: shuffle         # shuffle | date (EXIF capture time) | scene (similar images together)
+video_highlights: true       # pick the best part of long videos (motion, sharpness, audio)
+
+# --- Per-file rules ---------------------------------------------------------
+# Shortcut: play these videos as one uncut shot (file name or glob).
+whole:
+  - clip1.mp4
+
+# General form. "match" is a pattern or a list of patterns:
+#   no "/"   -> matches the file name anywhere   (clip1.mp4, *.mov)
+#   with "/" -> matches the path from this folder (day2/*.mp4, **/drone*.mp4)
+# Later rules override earlier ones. Currently the only option is "whole".
+rules:
+  - match: [day2/*.mp4, drone*.mov]
+    whole: true
+  - match: day2/clip9.mp4
+    whole: false

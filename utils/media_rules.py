@@ -1,42 +1,10 @@
 import fnmatch
-import json
 import os
 from pathlib import Path
-
-RULES_FILE_NAME = "media-rules.json"
-SUPPORTED_VERSION = 1
 
 # Option name -> expected type. A new per-media option only needs an entry here
 # and code that reads it from the resolved options.
 SUPPORTED_OPTIONS = {"whole": bool}
-
-
-def load_rules(path):
-    """
-    Loads a media rules file:
-    {"version": 1, "rules": [{"match": "clip1.mp4" | ["a.mp4", "day2/*.jpg"], "whole": true}]}
-    """
-    path = Path(path)
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        raise FileNotFoundError(f"Media rules file not found: {path}") from None
-    except json.JSONDecodeError as error:
-        raise ValueError(f"Invalid JSON in media rules file {path}: {error}") from None
-
-    if not isinstance(data, dict):
-        raise ValueError(f"Media rules file must contain a JSON object: {path}")
-    if data.get("version", SUPPORTED_VERSION) != SUPPORTED_VERSION:
-        raise ValueError(f"Unsupported media rules version in {path}: {data['version']}")
-
-    unknown = set(data) - {"version", "rules"}
-    if unknown:
-        raise ValueError(f"Unknown key(s) in {path}: {', '.join(sorted(unknown))}")
-    rules = data.get("rules", [])
-    if not isinstance(rules, list):
-        raise ValueError(f"'rules' must be a list in {path}")
-
-    return [validate_rule(rule, index, path) for index, rule in enumerate(rules, start=1)]
 
 
 def validate_rule(rule, index, source):

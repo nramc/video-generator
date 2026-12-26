@@ -144,9 +144,6 @@ class CliFolderProjectTests(unittest.TestCase):
             self.run_folder(setup)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class CliCurationOptionTests(unittest.TestCase):
     @patch("cli.render_video")
@@ -229,17 +226,6 @@ class CliWholeVideoTests(unittest.TestCase):
 
         self.assertEqual(whole, [str(media / "clip1.mp4")])
 
-    def test_rules_file_in_media_folder_is_discovered(self):
-        with tempfile.TemporaryDirectory() as directory:
-            media = Path(directory).resolve()
-            (media / "media-rules.json").write_text(
-                '{"rules": [{"match": "*.mp4", "whole": true}]}'
-            )
-            with patch("cli.render_video"), patch(
-                "cli.generate_timeline_using_beats", return_value=[]
-            ) as generate_timeline, patch("cli.curate_media", side_effect=keep_all), patch(
-                "cli.load_media_files", return_value=[str(media / "a.mp4"), str(media / "b.jpg")]
-            ):
-                cli.main(["--media", str(media)])
 
-        self.assertEqual(generate_timeline.call_args.kwargs["whole_videos"], [str(media / "a.mp4")])
+if __name__ == "__main__":
+    unittest.main()

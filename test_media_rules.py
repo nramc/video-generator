@@ -1,13 +1,11 @@
-import json
 import os
-import tempfile
 import unittest
 
 from utils.media_rules import (
-    load_rules,
     pattern_matches,
     resolve_media_options,
     rules_from_patterns,
+    validate_rule,
 )
 
 ROOT = "/media"
@@ -49,28 +47,18 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual(unmatched, ["typo.mp4"])
 
 
-class LoadRulesTests(unittest.TestCase):
-    def load(self, data):
-        with tempfile.TemporaryDirectory() as directory:
-            path = os.path.join(directory, "media-rules.json")
-            with open(path, "w") as file:
-                json.dump(data, file)
-            return load_rules(path)
+class ValidateRuleTests(unittest.TestCase):
+    def test_valid_rule_accepts_string_or_list_match(self):
+        first = validate_rule({"match": "a.mp4", "whole": True}, 1, "test")
+        second = validate_rule({"match": ["b.mp4"], "whole": False}, 2, "test")
 
-    def test_valid_file_accepts_string_or_list_match(self):
-        rules = self.load(
-            {"version": 1, "rules": [{"match": "a.mp4", "whole": True}, {"match": ["b.mp4"], "whole": False}]}
-        )
-
-        self.assertEqual(rules[0]["match"], ["a.mp4"])
-        self.assertEqual(rules[1]["options"], {"whole": False})
+        self.assertEqual(first["match"], ["a.mp4"])
+        self.assertEqual(second["options"], {"whole": False})
 
     def test_typos_and_wrong_types_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "Unknown option 'wole'"):
-            self.load({"rules": [{"match": "a.mp4", "wole": True}]})
+            validate_rule({"match": "a.mp4", "wole": True}, 1, "test")
         with self.assertRaisesRegex(ValueError, "must be bool"):
-            self.load({"rules": [{"match": "a.mp4", "whole": "yes"}]})
+            validate_rule({"match": "a.mp4", "whole": "yes"}, 1, "test")
         with self.assertRaisesRegex(ValueError, "needs 'match'"):
-            self.load({"rules": [{"whole": True}]})
-        with self.assertRaisesRegex(ValueError, "Unsupported media rules version"):
-            self.load({"version": 2, "rules": []})
+            validate_rule({"whole": True}, 1, "test")

@@ -11,8 +11,6 @@ from utils.config import PROJECT_FILE_NAME, find_folder_music, load_config
 from utils.media_curator import ORDER_MODES, curate_media, print_curation_report
 from utils.media_loader import VIDEO_EXTENSIONS, load_media_files
 from utils.media_rules import (
-    RULES_FILE_NAME,
-    load_rules,
     resolve_media_options,
     rules_from_patterns,
 )
@@ -88,10 +86,6 @@ def create_parser():
         help="Keep blurry and near-duplicate images",
     )
     parser.add_argument(
-        "--rules",
-        help=f"Media rules JSON file (default: {RULES_FILE_NAME} in the media folder, if present)",
-    )
-    parser.add_argument(
         "--whole",
         action="append",
         metavar="PATTERN",
@@ -126,7 +120,6 @@ def apply_cli_overrides(config, args):
         "curate": args.curate,
         "media_order": args.order,
         "video_highlights": args.video_highlights,
-        "media_rules": args.rules,
     }
 
     if args.preview:
@@ -138,7 +131,7 @@ def apply_cli_overrides(config, args):
     for key, value in overrides.items():
         if value is None:
             continue
-        if key in {"music", "output_dir", "media_rules"}:
+        if key in {"music", "output_dir"}:
             value = str(Path(value).expanduser().resolve())
         config[key] = value
 
@@ -251,15 +244,7 @@ def load_or_generate_timeline(args, config, music_path, output_dir, parser):
 
 def resolve_whole_videos(args, config, media_files, parser):
     media_root = Path(args.media).expanduser().resolve()
-    rules_path = config["media_rules"] or (
-        media_root / RULES_FILE_NAME if (media_root / RULES_FILE_NAME).is_file() else None
-    )
-
-    try:
-        rules = load_rules(rules_path) if rules_path else []
-    except (OSError, ValueError) as error:
-        parser.error(str(error))
-    rules += config["rules"]
+    rules = list(config["rules"])
     rules += rules_from_patterns(args.whole)
 
     options, unmatched = resolve_media_options(media_files, media_root, rules)
