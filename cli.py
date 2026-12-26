@@ -7,7 +7,7 @@ from renderer.styles import STYLE_NAMES, get_style
 from timeline.beats_timeline_generator import generate_timeline_using_beats
 from timeline.timeline_builder import load_timeline
 from utils.date_utils import get_file_name_with_date
-from utils.config import load_config
+from utils.config import PROJECT_FILE_NAME, find_folder_music, load_config
 from utils.media_curator import ORDER_MODES, curate_media, print_curation_report
 from utils.media_loader import VIDEO_EXTENSIONS, load_media_files
 from utils.media_rules import (
@@ -59,9 +59,14 @@ def preview_resolution(resolution):
 def create_parser():
     parser = argparse.ArgumentParser(description="Local Video Generator CLI")
 
-    parser.add_argument("--config", help="Project JSON config to layer over video-generator.json")
+    parser.add_argument(
+        "folder",
+        nargs="?",
+        help=f"Project folder with images/videos; its {PROJECT_FILE_NAME} (if any) overrides settings",
+    )
+    parser.add_argument("--config", help="Project JSON/YAML config to layer over video-generator.json")
     parser.add_argument("--music", help="Path to music file (overrides config)")
-    parser.add_argument("--media", help="Path to folder containing images/videos")
+    parser.add_argument("--media", help="Same as the folder argument")
     parser.add_argument("--output", help="Path to output video")
     parser.add_argument("--output-dir", help="Directory for generated output files (overrides config)")
     parser.add_argument("--timeline", help="Path to timeline.json")
@@ -140,15 +145,31 @@ def apply_cli_overrides(config, args):
     return config
 
 
+def resolve_media_arg(args, parser):
+    """The folder argument and --media are the same input; accept either, not two different ones."""
+    if args.folder and args.media and Path(args.folder).resolve() != Path(args.media).resolve():
+        parser.error("Give the media folder once: either the folder argument or --media")
+    args.media = args.folder or args.media
+
+
 def load_runtime_config(args, parser):
+    project_dir = Path(args.media).expanduser() if args.media else None
+    if project_dir is not None and not project_dir.is_dir():
+        parser.error(f"Media directory not found: {project_dir.resolve()}")
+
     try:
-        config = load_config(args.config)
+        config = load_config(args.config, project_dir=project_dir)
     except (OSError, ValueError) as error:
         parser.error(str(error))
 
     config = apply_cli_overrides(config, args)
     if not config["music"]:
         parser.error("Music is required; set it in a config file or pass --music")
+    if project_dir is not None and not args.music and config["music"].startswith(str(project_dir.resolve())):
+        print(f"🎵 Using music from the folder: {Path(config['music']).name}")
+        _, count = find_folder_music(project_dir)
+        if count > 1:
+            print(f"⚠️ {count} audio files in the folder; using the first by name")
 
     music_path = Path(config["music"])
     if not music_path.is_file():
@@ -176,7 +197,7 @@ def resolve_output_paths(args, config):
 
 def load_media_from_args(media_arg, parser):
     if not media_arg:
-        parser.error("--media is required when generating a timeline")
+        parser.error("A media folder is required: python cli.py FOLDER (or --timeline FILE)")
 
     media_path = Path(media_arg).expanduser().resolve()
     if not media_path.is_dir():
@@ -238,6 +259,7 @@ def resolve_whole_videos(args, config, media_files, parser):
         rules = load_rules(rules_path) if rules_path else []
     except (OSError, ValueError) as error:
         parser.error(str(error))
+    rules += config["rules"]
     rules += rules_from_patterns(args.whole)
 
     options, unmatched = resolve_media_options(media_files, media_root, rules)
@@ -274,6 +296,7 @@ def resolve_title(config, args):
 def main(argv=None):
     parser = create_parser()
     args = parser.parse_args(argv)
+    resolve_media_arg(args, parser)
     config, music_path, style = load_runtime_config(args, parser)
     output_dir, output_path = resolve_output_paths(args, config)
     timeline = load_or_generate_timeline(args, config, music_path, output_dir, parser)

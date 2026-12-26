@@ -2,8 +2,13 @@ import json
 import math
 from pathlib import Path
 
-from utils.media_curator import ORDER_MODES
+import yaml
 
+from utils.media_curator import ORDER_MODES
+from utils.media_loader import AUDIO_EXTENSIONS
+from utils.media_rules import rules_from_patterns, validate_rule
+
+PROJECT_FILE_NAME = ".vgen.yml"
 
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[1] / "video-generator.json"
 DEFAULT_VALUES = {
@@ -19,12 +24,29 @@ DEFAULT_VALUES = {
     "media_order": "shuffle",
     "video_highlights": True,
     "media_rules": None,
+    "rules": [],
 }
 CONFIG_KEYS = set(DEFAULT_VALUES)
 PATH_KEYS = {"music", "output_dir", "media_rules"}
+# "whole" is a shortcut for rules; it is merged into "rules" while reading.
+ACCEPTED_KEYS = CONFIG_KEYS | {"whole"}
 
 
-def load_config(config_path=None, default_config_path=DEFAULT_CONFIG_PATH):
+def find_folder_music(folder):
+    """Returns the first audio file directly inside the folder, plus how many were found."""
+    audio = sorted(
+        str(path.resolve())
+        for path in Path(folder).iterdir()
+        if path.is_file() and path.suffix.lower() in AUDIO_EXTENSIONS
+    )
+    return (audio[0] if audio else None), len(audio)
+
+
+def load_config(config_path=None, default_config_path=DEFAULT_CONFIG_PATH, project_dir=None):
+    """
+    Layers: defaults < video-generator.json < config_path < <project_dir>/.vgen.yml.
+    Without music in any layer, an audio file inside project_dir is used.
+    """
     default_path = Path(default_config_path).expanduser().resolve()
     if not default_path.is_file():
         raise FileNotFoundError(f"Default config file not found: {default_path}")
@@ -34,9 +56,20 @@ def load_config(config_path=None, default_config_path=DEFAULT_CONFIG_PATH):
     config.update(_read_config(default_path))
 
     if config_path is not None:
-        project_path = Path(config_path).expanduser().resolve()
-        if project_path != default_path:
-            config.update(_read_config(project_path))
+        extra_path = Path(config_path).expanduser().resolve()
+        if extra_path != default_path:
+            config.update(_read_config(extra_path))
+
+    if project_dir is not None:
+        project_data = {}
+        project_file = Path(project_dir).expanduser().resolve() / PROJECT_FILE_NAME
+        if project_file.is_file():
+            project_data = _read_config(project_file)
+            config.update(project_data)
+        if "music" not in project_data:
+            folder_music, _ = find_folder_music(project_dir)
+            if folder_music:
+                config["music"] = folder_music
 
     _validate_config(config)
     config["resolution"] = tuple(config["resolution"])
@@ -47,13 +80,20 @@ def _read_config(path):
     if not path.is_file():
         raise FileNotFoundError(f"Config file not found: {path}")
 
-    with path.open(encoding="utf-8") as config_file:
-        data = json.load(config_file)
+    text = path.read_text(encoding="utf-8")
+    try:
+        if path.suffix.lower() in {".yml", ".yaml"} or path.name == PROJECT_FILE_NAME:
+            data = yaml.safe_load(text)
+            data = {} if data is None else data
+        else:
+            data = json.loads(text)
+    except (json.JSONDecodeError, yaml.YAMLError) as error:
+        raise ValueError(f"Invalid config file {path}: {error}") from None
 
     if not isinstance(data, dict):
-        raise ValueError(f"Config must contain a JSON object: {path}")
+        raise ValueError(f"Config must contain an object of settings: {path}")
 
-    unknown_keys = set(data) - CONFIG_KEYS
+    unknown_keys = set(data) - ACCEPTED_KEYS
     if unknown_keys:
         names = ", ".join(sorted(unknown_keys))
         raise ValueError(f"Unknown config option(s) in {path}: {names}")
@@ -68,7 +108,25 @@ def _read_config(path):
                 path_value = path.parent / path_value
             data[key] = str(path_value.resolve())
 
+    _normalize_rules(data, path)
     return data
+
+
+def _normalize_rules(data, path):
+    if "rules" not in data and "whole" not in data:
+        return
+
+    raw_rules = data.get("rules") or []
+    whole = data.pop("whole", None) or []
+    if not isinstance(raw_rules, list):
+        raise ValueError(f"'rules' must be a list in {path}")
+    if isinstance(whole, str):
+        whole = [whole]
+    if not isinstance(whole, list) or not all(isinstance(item, str) and item.strip() for item in whole):
+        raise ValueError(f"'whole' must be a file name/glob or a list of them in {path}")
+
+    rules = [validate_rule(rule, index, path) for index, rule in enumerate(raw_rules, start=1)]
+    data["rules"] = rules + rules_from_patterns(whole)
 
 
 def _validate_config(config):

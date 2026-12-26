@@ -71,6 +71,79 @@ class CliConfigTests(unittest.TestCase):
         self.assertEqual(render_video.call_args.kwargs["style"].name, "beat-pop")
 
 
+class CliFolderProjectTests(unittest.TestCase):
+    def run_folder(self, setup, *extra, use_folder_arg=True):
+        with patch("cli.render_video") as render_video, patch(
+            "cli.generate_timeline_using_beats", return_value=[]
+        ) as generate_timeline, patch("cli.curate_media", side_effect=keep_all), tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory).resolve() / "Summer Trip"
+            folder.mkdir()
+            (folder / "a.mp4").write_bytes(b"")
+            (folder / "b.jpg").write_bytes(b"")
+            setup(folder)
+            args = [str(folder)] if use_folder_arg else ["--media", str(folder)]
+            cli.main([*args, *extra])
+            return folder, render_video, generate_timeline
+
+    def test_folder_argument_needs_no_flags_and_titles_from_folder_name(self):
+        folder, render_video, _ = self.run_folder(lambda f: None)
+
+        self.assertEqual(render_video.call_args.args[3], "Summer Trip")
+
+    def test_vgen_yml_overrides_settings_and_rules(self):
+        def setup(folder):
+            (folder / ".vgen.yml").write_text(
+                "title: Our Summer\nfps: 30\nstyle: postcard\nwhole: a.mp4\n"
+            )
+
+        folder, render_video, generate_timeline = self.run_folder(setup)
+
+        self.assertEqual(render_video.call_args.args[3], "Our Summer")
+        self.assertEqual(render_video.call_args.kwargs["fps"], 30)
+        self.assertEqual(render_video.call_args.kwargs["style"].name, "postcard")
+        self.assertEqual(generate_timeline.call_args.kwargs["whole_videos"], [str(folder / "a.mp4")])
+
+    def test_cli_flag_beats_vgen_yml(self):
+        def setup(folder):
+            (folder / ".vgen.yml").write_text("title: From file\n")
+
+        _, render_video, _ = self.run_folder(setup, "--title", "From flag")
+
+        self.assertEqual(render_video.call_args.args[3], "From flag")
+
+    def test_audio_file_in_folder_is_used_as_music(self):
+        def setup(folder):
+            (folder / "song.mp3").write_bytes(b"")
+
+        folder, render_video, _ = self.run_folder(setup)
+
+        self.assertEqual(render_video.call_args.args[1], str(folder / "song.mp3"))
+
+    def test_music_in_vgen_yml_wins_over_folder_audio(self):
+        def setup(folder):
+            (folder / "song.mp3").write_bytes(b"")
+            (folder / "other.mp3").write_bytes(b"")
+            (folder / ".vgen.yml").write_text("music: other.mp3\n")
+
+        folder, render_video, _ = self.run_folder(setup)
+
+        self.assertEqual(render_video.call_args.args[1], str(folder / "other.mp3"))
+
+    def test_media_flag_still_works_and_conflicting_inputs_are_rejected(self):
+        self.run_folder(lambda f: None, use_folder_arg=False)
+
+        with tempfile.TemporaryDirectory() as one, tempfile.TemporaryDirectory() as two:
+            with self.assertRaises(SystemExit):
+                cli.main([one, "--media", two])
+
+    def test_invalid_vgen_yml_is_reported(self):
+        def setup(folder):
+            (folder / ".vgen.yml").write_text("fpss: 30\n")
+
+        with self.assertRaises(SystemExit):
+            self.run_folder(setup)
+
+
 if __name__ == "__main__":
     unittest.main()
 

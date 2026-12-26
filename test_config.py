@@ -60,6 +60,37 @@ class LoadConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "resolution"):
                 load_config(default_config_path=config_path)
 
+    def test_project_yaml_is_layered_last_and_merges_whole_into_rules(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            default_path = root / "video-generator.json"
+            default_path.write_text('{"title": "Default"}', encoding="utf-8")
+            folder = root / "trip"
+            folder.mkdir()
+            (folder / ".vgen.yml").write_text(
+                "title: Trip\nwhole: [a.mp4]\nrules:\n  - match: b.mp4\n    whole: true\n",
+                encoding="utf-8",
+            )
+
+            config = load_config(default_config_path=default_path, project_dir=folder)
+
+            self.assertEqual(config["title"], "Trip")
+            self.assertEqual(
+                [rule["match"] for rule in config["rules"]], [["b.mp4"], ["a.mp4"]]
+            )
+
+    def test_empty_project_yaml_is_allowed_and_bad_rules_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            default_path = root / "video-generator.json"
+            default_path.write_text("{}", encoding="utf-8")
+            (root / ".vgen.yml").write_text("", encoding="utf-8")
+            self.assertEqual(load_config(default_config_path=default_path, project_dir=root)["rules"], [])
+
+            (root / ".vgen.yml").write_text("rules:\n  - match: a.mp4\n    loop: true\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Unknown option 'loop'"):
+                load_config(default_config_path=default_path, project_dir=root)
+
 
 if __name__ == "__main__":
     unittest.main()
