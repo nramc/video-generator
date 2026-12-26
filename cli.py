@@ -5,7 +5,6 @@ from pathlib import Path
 from renderer.renderer import render_video
 from renderer.styles import STYLE_NAMES, get_style
 from timeline.beats_timeline_generator import generate_timeline_using_beats
-from timeline.llm_timeline_generator import generate_timeline_using_llm
 from timeline.timeline_builder import load_timeline
 from utils.date_utils import get_file_name_with_date
 from utils.config import load_config
@@ -46,7 +45,6 @@ def create_parser():
     parser.add_argument("--output", help="Path to output video")
     parser.add_argument("--output-dir", help="Directory for generated output files (overrides config)")
     parser.add_argument("--timeline", help="Path to timeline.json")
-    parser.add_argument("--use-llm", action="store_true", help="Use the local LLM timeline generator")
     parser.add_argument("--auto-beat", action="store_true", help="Use beat-based timeline generation")
     parser.add_argument("--title", help="Title shown at the start (overrides config)")
     parser.add_argument("--subtitle", help="Subtitle shown at the start (overrides config)")
@@ -128,8 +126,6 @@ def load_media_from_args(media_arg, parser):
 
 
 def resolve_timeline_mode(args, config):
-    if args.use_llm:
-        return "llm"
     if args.auto_beat:
         return "beat"
     return config["timeline_mode"]
@@ -144,7 +140,6 @@ def load_or_generate_timeline(args, config, music_path, output_dir, parser):
 
     generators = {
         "beat": generate_timeline_using_beats,
-        "llm": generate_timeline_using_llm,
     }
     generator = generators[resolve_timeline_mode(args, config)]
     return generator(media_files, str(music_path), output_dir=str(output_dir))

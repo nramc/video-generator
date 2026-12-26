@@ -111,11 +111,8 @@ def _validate_fps(fps):
 
 
 def _validate_timeline_mode(timeline_mode):
-    if not isinstance(timeline_mode, str) or timeline_mode not in {
-        "beat",
-        "llm",
-    }:
-        raise ValueError("'timeline_mode' must be 'beat' or 'llm'")
+    if not isinstance(timeline_mode, str) or timeline_mode != "beat":
+        raise ValueError("'timeline_mode' must be 'beat'")
 
 
 def _validate_style(style):

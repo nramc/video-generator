@@ -30,8 +30,6 @@
       python cli.py --timeline timeline.json --music assets/musics/music.mp3 --title='My First Automated Journey' --subtitle='Native Place: 19.01.2025'
 
       python cli.py --auto-beat --music assets/musics/music.mp3 --media assets --title='My First Automated Journey' --subtitle='Native Place: 19.01.2025'
-
-      python cli.py --auto-beat --media assets/ --music assets/musics/music.mp3 --use-llm --title='My First Automated Journey' --subtitle='Native Place: 19.01.2025'
     ```
 
 The default `video-generator.json` supplies the music, title/subtitle defaults, output directory, resolution, frame rate, timeline mode, and visual style. An empty title is derived from the media folder name during automatic generation. A project config overrides only the settings it contains; command-line options override config values for that run. For example, `projects/trip.json` can contain `{"title": "Trip", "resolution": [1920, 1080], "style": "postcard"}` and inherit the default music. Paths in a config are relative to that config file, while paths passed on the command line are relative to the current working directory. Use `--resolution WIDTHxHEIGHT`, `--fps`, and `--style` to override output settings.
