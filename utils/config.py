@@ -18,9 +18,10 @@ DEFAULT_VALUES = {
     "curate": True,
     "media_order": "shuffle",
     "video_highlights": True,
+    "media_rules": None,
 }
 CONFIG_KEYS = set(DEFAULT_VALUES)
-PATH_KEYS = {"music", "output_dir"}
+PATH_KEYS = {"music", "output_dir", "media_rules"}
 
 
 def load_config(config_path=None, default_config_path=DEFAULT_CONFIG_PATH):
@@ -72,6 +73,7 @@ def _read_config(path):
 
 def _validate_config(config):
     _validate_music(config["music"])
+    _validate_media_rules(config["media_rules"])
     _validate_text_fields(config)
     _validate_output_dir(config["output_dir"])
     _validate_resolution(config["resolution"])
@@ -84,6 +86,11 @@ def _validate_config(config):
 def _validate_music(music):
     if music is not None and (not isinstance(music, str) or not music.strip()):
         raise ValueError("'music' must be a non-empty path or null")
+
+
+def _validate_media_rules(media_rules):
+    if media_rules is not None and (not isinstance(media_rules, str) or not media_rules.strip()):
+        raise ValueError("'media_rules' must be a non-empty path or null")
 
 
 def _validate_text_fields(config):

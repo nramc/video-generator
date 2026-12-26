@@ -137,3 +137,36 @@ class CliHighlightOptionTests(unittest.TestCase):
     def test_highlights_are_on_by_default_and_can_be_disabled(self):
         self.assertTrue(self.run_cli().call_args.kwargs["highlights"])
         self.assertFalse(self.run_cli("--no-highlights").call_args.kwargs["highlights"])
+
+
+class CliWholeVideoTests(unittest.TestCase):
+    def run_cli(self, files, *extra):
+        with patch("cli.render_video"), patch(
+            "cli.generate_timeline_using_beats", return_value=[]
+        ) as generate_timeline, patch("cli.curate_media", side_effect=keep_all), patch(
+            "cli.load_media_files", return_value=files
+        ), tempfile.TemporaryDirectory() as directory:
+            media = Path(directory).resolve()
+            files[:] = [str(media / name) for name in files]
+            cli.main(["--media", str(media), *extra])
+            return generate_timeline.call_args.kwargs["whole_videos"], media
+
+    def test_whole_flag_selects_matching_videos_only(self):
+        whole, media = self.run_cli(["clip1.mp4", "img.jpg"], "--whole", "clip1.mp4", "--whole", "img.jpg")
+
+        self.assertEqual(whole, [str(media / "clip1.mp4")])
+
+    def test_rules_file_in_media_folder_is_discovered(self):
+        with tempfile.TemporaryDirectory() as directory:
+            media = Path(directory).resolve()
+            (media / "media-rules.json").write_text(
+                '{"rules": [{"match": "*.mp4", "whole": true}]}'
+            )
+            with patch("cli.render_video"), patch(
+                "cli.generate_timeline_using_beats", return_value=[]
+            ) as generate_timeline, patch("cli.curate_media", side_effect=keep_all), patch(
+                "cli.load_media_files", return_value=[str(media / "a.mp4"), str(media / "b.jpg")]
+            ):
+                cli.main(["--media", str(media)])
+
+        self.assertEqual(generate_timeline.call_args.kwargs["whole_videos"], [str(media / "a.mp4")])

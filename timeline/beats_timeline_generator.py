@@ -13,19 +13,40 @@ from utils.video_normalizer import ensure_valid_video
 
 
 
-def generate_timeline_using_beats(media_files, music_path, output_dir="output", shuffle=True, highlights=True):
+def generate_timeline_using_beats(
+    media_files,
+    music_path,
+    output_dir="output",
+    shuffle=True,
+    highlights=True,
+    whole_videos=(),
+):
     durations = generate_duration_using_beats(music_path)
+    whole_videos = set(whole_videos)
 
     intro_media, remaining_media = get_intro_media(media_files)
 
-    timeline = build_timeline(
-        remaining_media, durations[1:], shuffle=shuffle, highlights=highlights
-    )
-
-
-    if intro_media:
-        intro_entry = create_intro_entry(intro_media, duration=durations[0])
-        timeline.insert(0, intro_entry)
+    if intro_media in whole_videos:
+        # a whole-video intro is placed by build_timeline like any other whole video
+        timeline = build_timeline(
+            media_files,
+            durations,
+            shuffle=shuffle,
+            highlights=highlights,
+            whole_videos=whole_videos,
+            whole_first=True,
+        )
+    else:
+        timeline = build_timeline(
+            remaining_media,
+            durations[1:],
+            shuffle=shuffle,
+            highlights=highlights,
+            whole_videos=whole_videos,
+        )
+        if intro_media:
+            intro_entry = create_intro_entry(intro_media, duration=durations[0])
+            timeline.insert(0, intro_entry)
 
     save_timeline(timeline, output_dir=output_dir)
     return timeline
@@ -43,21 +64,54 @@ def save_timeline(timeline, output_path=None, output_dir="output"):
     print(f"✅ Timeline saved to {output_path}")
 
 def build_timeline(
-    media_files, durations, max_video_reuse=3, shuffle=True, highlights=True
+    media_files,
+    durations,
+    max_video_reuse=3,
+    shuffle=True,
+    highlights=True,
+    whole_videos=(),
+    whole_first=False,
 ):
     timeline = []
 
     images, video_files = split_media_files(media_files)
+    whole_files = [f for f in video_files if f in set(whole_videos)]
+    video_files = [f for f in video_files if f not in set(whole_files)]
+
     videos = load_videos(video_files)
+    whole_files = load_videos(whole_files)
     video_info = prepare_video_info(videos, highlights=highlights)
+    video_info.update(prepare_video_info(whole_files, highlights=False))
 
     if shuffle:
         random.shuffle(images)
 
     state = init_state()
 
-    for duration in durations:
-        duration = float(max(2.0, duration))
+    whole_targets = whole_video_targets(len(whole_files), sum(durations), whole_first)
+    grid_time = 0.0
+    carry = 0.0
+    index = 0
+
+    while index < len(durations):
+        if whole_files and grid_time >= whole_targets[0] - 1e-9:
+            file = whole_files.pop(0)
+            whole_targets.pop(0)
+            length = video_info[file]["duration"]
+            beats_used, covered = beats_covering(durations, index, length)
+
+            timeline.append(create_whole_video_entry(file, length))
+            # re-sync: the next clip absorbs the difference to the beat grid
+            carry += covered - length
+            index += beats_used
+            grid_time += covered
+            continue
+
+        grid_time += durations[index]
+        adjusted = float(durations[index]) + carry
+        duration = max(2.0, adjusted)
+        carry = adjusted - duration
+        index += 1
 
         use_video = should_use_video(duration, videos)
 
@@ -77,12 +131,55 @@ def build_timeline(
             max_video_reuse
         )
 
+        if not entry and use_video:
+            # no eligible video right now; an image keeps the timeline going
+            entry = get_next_image(images, state, duration)
+
         if entry:
             timeline.append(entry)
         else:
             break
 
+    for file in whole_files:
+        # whole videos that found no slot still belong in the video
+        timeline.append(create_whole_video_entry(file, video_info[file]["duration"]))
+
     return timeline
+
+
+def whole_video_targets(count, total, first=False):
+    """Beat-grid times at which whole videos start: spread evenly across the music."""
+    targets = [(n + 1) / (count + 1) * total for n in range(count)]
+    if first and targets:
+        targets[0] = 0.0
+    return targets
+
+
+def beats_covering(durations, index, length):
+    """How many beat durations from `index` come closest to `length`, and their total."""
+    covered = 0.0
+    used = 0
+    while index + used < len(durations):
+        covered += durations[index + used]
+        used += 1
+        if covered >= length:
+            break
+
+    if used > 1 and length - (covered - durations[index + used - 1]) < covered - length:
+        used -= 1
+        covered -= durations[index + used]
+
+    return used, covered
+
+
+def create_whole_video_entry(file, length):
+    return {
+        "type": "video",
+        "file": file,
+        "start": 0,
+        "end": length,
+        "whole": True,
+    }
 
 def split_media_files(media_files):
     image_ext = (".jpg", ".jpeg", ".png")

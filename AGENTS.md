@@ -44,7 +44,7 @@ python cli.py --media assets
 There is no configured build or lint command. Run the focused config and CLI tests with:
 
 ```bash
-dev/bin/python -m unittest -v test_config test_cli test_styles test_focus test_media_curator test_renderer test_video_highlights
+dev/bin/python -m unittest -v test_config test_cli test_styles test_focus test_media_curator test_renderer test_video_highlights test_media_rules test_whole_video
 ```
 
 Run one test with:
@@ -64,6 +64,7 @@ It analyzes `assets/musics/music.mp3` and prints sample beat-derived durations.
 ## Repository-specific conventions
 
 - Timeline producers and the renderer share the JSON shape above. When changing timeline fields or clip types, update both generation/loading and rendering paths; manual timeline validation currently checks that each referenced file exists.
+- Per-file instructions come from media rules (`utils/media_rules.py`): a `media-rules.json` in the media folder, `--rules` / the `media_rules` config key, plus the `--whole PATTERN` shortcut. Options are registered in `SUPPORTED_OPTIONS`; currently only `whole`, which makes the beat generator place the video uncut exactly once (spread across the music, with later clips re-synced to the beat grid) and skip highlight scoring for it.
 - The beat-based generator shuffles image entries and limits video reuse; video segments are chosen by a deterministic highlight scorer (`timeline/video_highlights.py`: frame-difference motion, sharpness and audio energy sampled every 0.5 s, best window with least overlap on reuse; `--no-highlights` / `"video_highlights": false` restores random sampling), while which video is used for a beat is still random. Do not assume its output preserves the input ordering after the first intro item.
 - Media discovery is recursive and deterministic (sorted paths); supported extensions are defined in `utils/media_loader.py` and split again by media kind in the timeline builder.
 - Keep MoviePy calls compatible with the pinned MoviePy 2.2.1 API, which uses immutable-style `with_*` methods and `with_effects`.
