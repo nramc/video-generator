@@ -226,6 +226,20 @@ class CliWholeVideoTests(unittest.TestCase):
 
         self.assertEqual(whole, [str(media / "clip1.mp4")])
 
+    def test_keep_audio_flag_and_rule_select_videos_independently_of_whole(self):
+        with patch("cli.render_video"), patch(
+            "cli.generate_timeline_using_beats", return_value=[]
+        ) as generate_timeline, patch("cli.curate_media", side_effect=keep_all), tempfile.TemporaryDirectory() as directory:
+            media = Path(directory).resolve()
+            (media / ".vgen.yml").write_text("rules:\n  - match: b.mp4\n    keep_audio: true\n")
+            files = [str(media / name) for name in ("a.mp4", "b.mp4", "c.jpg")]
+            with patch("cli.load_media_files", return_value=files):
+                cli.main([str(media), "--keep-audio", "a.mp4", "--whole", "a.mp4"])
+
+        kwargs = generate_timeline.call_args.kwargs
+        self.assertCountEqual(kwargs["keep_audio_videos"], [str(media / "a.mp4"), str(media / "b.mp4")])
+        self.assertEqual(kwargs["whole_videos"], [str(media / "a.mp4")])
+
 
 class CliAudioTests(unittest.TestCase):
     def fades(self, *extra):
@@ -238,8 +252,8 @@ class CliAudioTests(unittest.TestCase):
             return render_video.call_args.kwargs["audio_fades"]
 
     def test_fade_defaults_and_flag_overrides(self):
-        self.assertEqual(self.fades(), {"fade_in": 0.5, "fade_out": 2.0})
-        self.assertEqual(self.fades("--fade-out", "0"), {"fade_in": 0.5, "fade_out": 0.0})
+        self.assertEqual(self.fades(), {"fade_in": 0.5, "fade_out": 2.0, "duck": 0.2})
+        self.assertEqual(self.fades("--fade-out", "0"), {"fade_in": 0.5, "fade_out": 0.0, "duck": 0.2})
         with self.assertRaises(SystemExit):
             self.fades("--fade-in", "-1")
 

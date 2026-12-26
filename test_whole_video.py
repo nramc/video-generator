@@ -6,6 +6,7 @@ from unittest.mock import patch
 from moviepy import ColorClip
 
 from timeline.beats_timeline_generator import (
+    generate_timeline_using_beats,
     beats_covering,
     build_timeline,
     whole_video_targets,
@@ -80,3 +81,24 @@ class WholeVideoTimelineTests(unittest.TestCase):
         whole, timeline = self.build(whole_first=True)
 
         self.assertEqual(timeline[0]["file"], whole)
+
+
+class KeepAudioMarkingTests(unittest.TestCase):
+    def test_only_listed_videos_are_marked(self):
+        timeline = [
+            {"type": "video", "file": "a.mp4"},
+            {"type": "video", "file": "b.mp4"},
+            {"type": "image", "file": "c.jpg"},
+        ]
+        with patch("timeline.beats_timeline_generator.generate_duration_using_beats", return_value=[3]), patch(
+            "timeline.beats_timeline_generator.build_timeline", return_value=timeline
+        ), patch("timeline.beats_timeline_generator.get_intro_media", return_value=(None, [])), patch(
+            "timeline.beats_timeline_generator.save_timeline"
+        ):
+            result = generate_timeline_using_beats(
+                ["a.mp4"], "music.mp3", keep_audio_videos=["a.mp4"]
+            )
+
+        self.assertTrue(result[0]["keep_audio"])
+        self.assertNotIn("keep_audio", result[1])
+        self.assertNotIn("keep_audio", result[2])

@@ -64,6 +64,25 @@ A fully commented example with every property is in [`examples/.vgen.yml`](examp
 
 Invalid keys or rules fail with a clear error. `--media FOLDER` still works and is the same input as the folder argument.
 
+#### Keeping a video's own sound (ducking)
+
+Videos are silent by default: only the music plays. To hear a clip's own sound (voices, ambience), mark it `keep_audio`. The music then lowers to 20% while the clip plays, with a smooth 0.5s ramp before and after, and the clip's sound plays at its own volume. It combines with `whole`, and also works on its own for the clip segments the generator picks.
+
+```yaml
+rules:
+  - match: speech.mp4
+    whole: true
+    keep_audio: true
+audio:
+  duck: 0.2        # music volume while a clip's sound plays: 0 (silent) to 1 (unchanged)
+```
+
+```bash
+python cli.py path/to/trip --whole speech.mp4 --keep-audio speech.mp4
+```
+
+A video without an audio track prints a warning and plays silently. Clip volumes are not normalized yet, so a very quiet recording stays quiet.
+
 #### Audio fades
 
 The music fades in over 0.5s and fades out over the last 2s of the video (the end card). Music shorter than the video loops with a 1s crossfade at each loop point instead of a hard cut. Change it in `.vgen.yml` or with flags (`0` turns a fade off); the two values are independent:

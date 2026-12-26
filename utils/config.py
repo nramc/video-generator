@@ -24,7 +24,7 @@ DEFAULT_VALUES = {
     "media_order": "shuffle",
     "video_highlights": True,
     "rules": [],
-    "audio": {"fade_in": 0.5, "fade_out": 2.0},
+    "audio": {"fade_in": 0.5, "fade_out": 2.0, "duck": 0.2},
 }
 CONFIG_KEYS = set(DEFAULT_VALUES)
 PATH_KEYS = {"music", "output_dir"}
@@ -198,7 +198,7 @@ def _validate_curation(config):
         raise ValueError(f"'media_order' must be one of: {', '.join(ORDER_MODES)}")
 
 
-AUDIO_OPTIONS = ("fade_in", "fade_out")
+AUDIO_OPTIONS = ("fade_in", "fade_out", "duck")
 
 
 def _validate_audio(audio):
@@ -216,7 +216,9 @@ def _validate_audio(audio):
             or not math.isfinite(value)
             or value < 0
         ):
-            raise ValueError(f"'audio.{key}' must be a number of seconds, 0 or more")
+            raise ValueError(f"'audio.{key}' must be a number, 0 or more")
+    if audio["duck"] > 1:
+        raise ValueError("'audio.duck' is a music volume between 0 (silent) and 1 (unchanged)")
 
 
 def _validate_style(style):

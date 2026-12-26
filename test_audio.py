@@ -5,7 +5,10 @@ import unittest
 import numpy as np
 from scipy.io import wavfile
 
-from renderer.renderer import get_audio_clip
+from moviepy import AudioFileClip, CompositeAudioClip
+
+from renderer.audio_mix import duck_gain, merge_intervals
+from renderer.renderer import get_audio_clip, place_clip_audio
 
 RATE = 22050
 
@@ -54,6 +57,50 @@ class AudioFadeTests(unittest.TestCase):
             clip = get_audio_clip(write_tone(directory, 10), 2, fade_in=5, fade_out=5)
 
             self.assertAlmostEqual(clip.duration, 2)
+
+
+class DuckingTests(unittest.TestCase):
+    def test_gain_is_low_inside_the_clip_full_outside_and_ramps_smoothly(self):
+        gain = duck_gain([0, 4.75, 5.5, 8, 11.25, 20], [(5, 11)], level=0.2, ramp=0.5)
+
+        self.assertEqual(gain[0], 1)
+        self.assertEqual(gain[-1], 1)
+        self.assertAlmostEqual(gain[2], 0.2)
+        self.assertAlmostEqual(gain[3], 0.2)
+        self.assertTrue(0.2 < gain[1] < 1)  # already lowering before the clip starts
+        self.assertTrue(0.2 < gain[4] < 1)  # still recovering after it ends
+
+    def test_close_intervals_are_merged_so_music_does_not_pump(self):
+        self.assertEqual(merge_intervals([(10, 12), (5, 8), (8.4, 9)], gap=0.5), [[5, 9], [10, 12]])
+        gain = duck_gain([9.5], [(5, 9), (10, 12)], level=0.2, ramp=0.5)
+        self.assertAlmostEqual(gain[0], 0.2)
+
+    def test_music_is_ducked_while_clip_sound_plays(self):
+        with tempfile.TemporaryDirectory() as directory:
+            music = get_audio_clip(
+                write_tone(directory, 20), 20, duck_intervals=[(8, 12)], duck_level=0.2
+            )
+
+            outside = peak(music, 2, 4)
+            inside = peak(music, 9, 11)
+            self.assertAlmostEqual(inside / outside, 0.2, places=1)
+
+    def test_clip_sound_is_placed_at_its_clip_and_mixed_with_ducked_music(self):
+        class Clip:
+            def __init__(self, duration):
+                self.duration = duration
+
+        with tempfile.TemporaryDirectory() as directory:
+            tone = AudioFileClip(write_tone(directory, 3))
+            sounds = place_clip_audio([(1, tone)], [Clip(4), Clip(3), Clip(5)])
+            self.assertEqual((sounds[0].start, sounds[0].end), (4, 7))
+
+            music = get_audio_clip(write_tone(directory, 12), 12, duck_intervals=[(4, 7)])
+            mix = CompositeAudioClip([music, *sounds]).with_duration(12)
+
+            self.assertAlmostEqual(mix.duration, 12)
+            self.assertGreater(peak(mix, 5, 6), 0.5)  # clip sound audible
+            self.assertGreater(peak(mix, 0, 2), 0.5)  # music untouched elsewhere
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ from moviepy import (
 )
 from moviepy.video.fx import CrossFadeIn
 
+from renderer.audio_mix import CLIP_AUDIO_FADE, duck_music
 from renderer.caption import add_title_overlay
 from renderer.clip_normalizer import fit_size, normalize_clip
 from renderer.image_loader import load_image_clip
@@ -33,6 +34,7 @@ def render_video(
     audio_fades=None,
 ):
     clips = []
+    kept_audio = []  # (index in clips, the clip's own sound)
     # a preview never needs source pixels beyond what the small frame can show
     max_video_size = max(resolution) if preview else None
     max_image_size = int(1.5 * max(resolution)) if preview else None
@@ -50,6 +52,12 @@ def render_video(
                 item.get("end"),
                 max_size=max_video_size,
             )
+            if item.get("keep_audio"):
+                if clip.audio is None:
+                    print(f"⚠️ No audio track to keep: {item['file']}")
+                else:
+                    # taken before the visual effects below, which do not carry audio over
+                    kept_audio.append((len(clips), clip.audio))
         else:
             continue
 
@@ -79,7 +87,18 @@ def render_video(
 
     composed_video = concatenate_videoclips(clips, method="compose")
     video = add_title_overlay(composed_video, title, subtitle, style=style)
-    audio = get_audio_clip(music_path, video.duration, **(audio_fades or {}))
+    clip_sounds = place_clip_audio(kept_audio, clips)
+    audio_options = dict(audio_fades or {})
+    duck_level = audio_options.pop("duck", DEFAULT_DUCK)
+    audio = get_audio_clip(
+        music_path,
+        video.duration,
+        duck_intervals=[(sound.start, sound.end) for sound in clip_sounds],
+        duck_level=duck_level,
+        **audio_options,
+    )
+    if clip_sounds:
+        audio = CompositeAudioClip([audio, *clip_sounds]).with_duration(video.duration)
     final = video.with_audio(audio)
 
     encoding = {"preset": "ultrafast", "threads": os.cpu_count() or 1} if preview else {}
@@ -122,10 +141,18 @@ def safe_subclip(file, start=None, end=None, max_size=None):
 
     return clip.subclipped(start, end)
 
+DEFAULT_DUCK = 0.2
 LOOP_CROSSFADE = 1.0
 
 
-def get_audio_clip(music_path, target_duration, fade_in=0.0, fade_out=0.0):
+def get_audio_clip(
+    music_path,
+    target_duration,
+    fade_in=0.0,
+    fade_out=0.0,
+    duck_intervals=(),
+    duck_level=DEFAULT_DUCK,
+):
     """
     Fits the music to the video: trims it, or loops it with a crossfade at each
     loop point, then applies the fade-in and fade-out.
@@ -137,6 +164,8 @@ def get_audio_clip(music_path, target_duration, fade_in=0.0, fade_out=0.0):
     else:
         track = loop_with_crossfade(audio, target_duration)
 
+    track = duck_music(track, list(duck_intervals), duck_level)
+
     # Both fades together may not exceed the video length.
     fade_in = min(fade_in, track.duration)
     fade_out = min(fade_out, track.duration - fade_in)
@@ -146,6 +175,24 @@ def get_audio_clip(music_path, target_duration, fade_in=0.0, fade_out=0.0):
     if fade_out > 0:
         effects.append(AudioFadeOut(fade_out))
     return track.with_effects(effects) if effects else track
+
+
+def place_clip_audio(kept_audio, clips):
+    """Positions each kept clip sound where its clip plays in the concatenated video."""
+    starts, position = [], 0.0
+    for clip in clips:
+        starts.append(position)
+        position += clip.duration
+
+    sounds = []
+    for index, audio in kept_audio:
+        length = min(audio.duration, clips[index].duration)
+        fade = min(CLIP_AUDIO_FADE, length / 2)
+        sound = audio.subclipped(0, length).with_effects(
+            [AudioFadeIn(fade), AudioFadeOut(fade)]
+        )
+        sounds.append(sound.with_start(starts[index]))
+    return sounds
 
 
 def loop_with_crossfade(audio, target_duration):

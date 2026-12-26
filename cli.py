@@ -103,6 +103,12 @@ def create_parser():
         help="Play matching videos as one uncut shot (file name or glob; repeatable)",
     )
     parser.add_argument(
+        "--keep-audio",
+        action="append",
+        metavar="PATTERN",
+        help="Play the sound of matching videos and lower the music meanwhile (file name or glob; repeatable)",
+    )
+    parser.add_argument(
         "--no-highlights",
         action="store_const",
         const=False,
@@ -248,38 +254,49 @@ def load_or_generate_timeline(args, config, music_path, output_dir, parser):
         "beat": generate_timeline_using_beats,
     }
     generator = generators[resolve_timeline_mode(args, config)]
-    whole_videos = resolve_whole_videos(args, config, media_files, parser)
+    media_options = resolve_media_flags(args, config, media_files)
     return generator(
         media_files,
         str(music_path),
         output_dir=str(output_dir),
         shuffle=config["media_order"] == "shuffle",
         highlights=config["video_highlights"],
-        whole_videos=whole_videos,
+        whole_videos=media_options["whole"],
+        keep_audio_videos=media_options["keep_audio"],
     )
 
 
-def resolve_whole_videos(args, config, media_files, parser):
+VIDEO_ONLY_OPTIONS = {
+    "whole": "✅ Playing {count} video(s) whole",
+    "keep_audio": "✅ Keeping the sound of {count} video(s) (music is lowered meanwhile)",
+}
+
+
+def resolve_media_flags(args, config, media_files):
+    """Returns {option: [video files]} for the per-file options that apply to videos."""
     media_root = Path(args.media).expanduser().resolve()
     rules = list(config["rules"])
-    rules += rules_from_patterns(args.whole)
+    rules += rules_from_patterns(args.whole, "whole")
+    rules += rules_from_patterns(args.keep_audio, "keep_audio")
 
     options, unmatched = resolve_media_options(media_files, media_root, rules)
     for pattern in unmatched:
         print(f"⚠️ Media rule matched no files: {pattern}")
 
-    whole_videos = []
+    selected = {name: [] for name in VIDEO_ONLY_OPTIONS}
     for file, file_options in options.items():
-        if not file_options.get("whole"):
-            continue
-        if file.lower().endswith(VIDEO_EXTENSIONS):
-            whole_videos.append(file)
-        else:
-            print(f"⚠️ 'whole' only applies to videos (ignored): {file}")
+        for name in VIDEO_ONLY_OPTIONS:
+            if not file_options.get(name):
+                continue
+            if file.lower().endswith(VIDEO_EXTENSIONS):
+                selected[name].append(file)
+            else:
+                print(f"⚠️ '{name}' only applies to videos (ignored): {file}")
 
-    if whole_videos:
-        print(f"✅ Playing {len(whole_videos)} video(s) whole")
-    return whole_videos
+    for name, message in VIDEO_ONLY_OPTIONS.items():
+        if selected[name]:
+            print(message.format(count=len(selected[name])))
+    return selected
 
 
 def resolve_title(config, args):

@@ -14,6 +14,7 @@ music: songs/theme.mp3
 audio:
   fade_in: 0.5               # seconds; 0 = off
   fade_out: 2.0              # seconds; 0 = off. Short music also loops with a crossfade.
+  duck: 0.2                  # music volume while a keep_audio clip plays: 0 (silent) to 1 (unchanged)
 
 # --- Output -----------------------------------------------------------------
 output_dir: renders          # default: the tool's "output" folder
@@ -37,9 +38,12 @@ whole:
 # General form. "match" is a pattern or a list of patterns:
 #   no "/"   -> matches the file name anywhere   (clip1.mp4, *.mov)
 #   with "/" -> matches the path from this folder (day2/*.mp4, **/drone*.mp4)
-# Later rules override earlier ones. Currently the only option is "whole".
+# Later rules override earlier ones. Options (videos only):
+#   whole: true       play the video as one uncut shot
+#   keep_audio: true  play the video's own sound and lower the music meanwhile
 rules:
   - match: [day2/*.mp4, drone*.mov]
     whole: true
+    keep_audio: true
   - match: day2/clip9.mp4
     whole: false

@@ -20,6 +20,7 @@ def generate_timeline_using_beats(
     shuffle=True,
     highlights=True,
     whole_videos=(),
+    keep_audio_videos=(),
 ):
     durations = generate_duration_using_beats(music_path)
     whole_videos = set(whole_videos)
@@ -47,6 +48,11 @@ def generate_timeline_using_beats(
         if intro_media:
             intro_entry = create_intro_entry(intro_media, duration=durations[0])
             timeline.insert(0, intro_entry)
+
+    keep_audio = set(keep_audio_videos)
+    for entry in timeline:
+        if entry["type"] == "video" and entry["file"] in keep_audio:
+            entry["keep_audio"] = True
 
     save_timeline(timeline, output_dir=output_dir)
     return timeline

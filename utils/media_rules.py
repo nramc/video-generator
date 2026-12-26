@@ -4,7 +4,7 @@ from pathlib import Path
 
 # Option name -> expected type. A new per-media option only needs an entry here
 # and code that reads it from the resolved options.
-SUPPORTED_OPTIONS = {"whole": bool}
+SUPPORTED_OPTIONS = {"whole": bool, "keep_audio": bool}
 
 
 def validate_rule(rule, index, source):
