@@ -6,18 +6,21 @@ from moviepy import VideoFileClip
 import random
 
 from timeline.beat_detector import generate_duration_using_beats
+from timeline.video_highlights import analyze_video, best_window
 from timeline.timeline_builder import create_intro_entry, get_intro_media
 from utils.date_utils import get_file_name_with_date
 from utils.video_normalizer import ensure_valid_video
 
 
 
-def generate_timeline_using_beats(media_files, music_path, output_dir="output", shuffle=True):
+def generate_timeline_using_beats(media_files, music_path, output_dir="output", shuffle=True, highlights=True):
     durations = generate_duration_using_beats(music_path)
 
     intro_media, remaining_media = get_intro_media(media_files)
 
-    timeline = build_timeline(remaining_media, durations[1:], shuffle=shuffle)
+    timeline = build_timeline(
+        remaining_media, durations[1:], shuffle=shuffle, highlights=highlights
+    )
 
 
     if intro_media:
@@ -39,12 +42,14 @@ def save_timeline(timeline, output_path=None, output_dir="output"):
 
     print(f"✅ Timeline saved to {output_path}")
 
-def build_timeline(media_files, durations, max_video_reuse=3, shuffle=True):
+def build_timeline(
+    media_files, durations, max_video_reuse=3, shuffle=True, highlights=True
+):
     timeline = []
 
     images, video_files = split_media_files(media_files)
     videos = load_videos(video_files)
-    video_info = prepare_video_info(videos)
+    video_info = prepare_video_info(videos, highlights=highlights)
 
     if shuffle:
         random.shuffle(images)
@@ -100,14 +105,21 @@ def load_videos(video_files):
     
 from moviepy import VideoFileClip
 
-def prepare_video_info(videos):
+def prepare_video_info(videos, highlights=True):
     info = {}
+
+    analyses = {}
+    if highlights and videos:
+        print(f"✅ Scoring highlights in {len(videos)} video(s)")
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            analyses = dict(zip(videos, executor.map(analyze_video, videos)))
 
     for f in videos:
         clip = VideoFileClip(f)
         info[f] = {
             "clip": clip,
-            "duration": clip.duration
+            "duration": clip.duration,
+            "analysis": analyses.get(f),
         }
 
     return info
@@ -151,11 +163,11 @@ def process_video_clip(duration, videos, video_info, state, max_video_reuse):
 
     file = select_video_file(pool)
 
-    start, end = select_video_segment(file, duration, video_info, state)
+    start, end, score = select_video_segment(file, duration, video_info, state)
 
     update_video_state(file, duration, start, end, state)
 
-    return create_video_entry(file, start, end)
+    return create_video_entry(file, start, end, score)
 
 def build_weighted_pool(videos, video_info, state, max_video_reuse):
     pool = []
@@ -195,6 +207,13 @@ def select_video_segment(file, duration, video_info, state):
 
     used_segments = state["video_segments_used"].get(file, [])
 
+    analysis = video_info[file].get("analysis")
+    if analysis:
+        start, score = best_window(
+            analysis["scores"], analysis["step"], duration, video_length, used_segments
+        )
+        return start, start + duration, score
+
     best_start = 0
     best_score = -1
 
@@ -202,7 +221,7 @@ def select_video_segment(file, duration, video_info, state):
         candidate = random.uniform(0, max_start) if max_start > 0 else 0
 
         if not used_segments:
-            return candidate, candidate + duration
+            return candidate, candidate + duration, None
 
         min_dist = min(
             min(abs(candidate - start), abs(candidate - end))
@@ -213,7 +232,7 @@ def select_video_segment(file, duration, video_info, state):
             best_score = min_dist
             best_start = candidate
 
-    return best_start, best_start + duration
+    return best_start, best_start + duration, None
 
 def update_video_state(file, duration, start, end, state):
     state["last_video_file"] = file
@@ -223,10 +242,13 @@ def update_video_state(file, duration, start, end, state):
 
     state["video_segments_used"].setdefault(file, []).append((start, end))
 
-def create_video_entry(file, start, end):
-    return {
+def create_video_entry(file, start, end, score=None):
+    entry = {
         "type": "video",
         "file": file,
         "start": start,
         "end": end
     }
+    if score is not None:
+        entry["highlight_score"] = round(score, 3)
+    return entry

@@ -17,6 +17,7 @@ DEFAULT_VALUES = {
     "style": "cinematic",
     "curate": True,
     "media_order": "shuffle",
+    "video_highlights": True,
 }
 CONFIG_KEYS = set(DEFAULT_VALUES)
 PATH_KEYS = {"music", "output_dir"}
@@ -123,6 +124,8 @@ def _validate_timeline_mode(timeline_mode):
 def _validate_curation(config):
     if not isinstance(config["curate"], bool):
         raise ValueError("'curate' must be true or false")
+    if not isinstance(config["video_highlights"], bool):
+        raise ValueError("'video_highlights' must be true or false")
     if config["media_order"] not in ORDER_MODES:
         raise ValueError(f"'media_order' must be one of: {', '.join(ORDER_MODES)}")
 

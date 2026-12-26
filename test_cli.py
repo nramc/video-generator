@@ -122,3 +122,18 @@ class CliPreviewTests(unittest.TestCase):
 
     def test_normal_render_is_not_a_preview(self):
         self.assertFalse(self.run_cli().call_args.kwargs["preview"])
+
+
+class CliHighlightOptionTests(unittest.TestCase):
+    def run_cli(self, *extra):
+        with patch("cli.render_video"), patch(
+            "cli.generate_timeline_using_beats", return_value=[]
+        ) as generate_timeline, patch("cli.curate_media", side_effect=keep_all), patch(
+            "cli.load_media_files", return_value=["image.jpg"]
+        ), tempfile.TemporaryDirectory() as directory:
+            cli.main(["--media", directory, *extra])
+        return generate_timeline
+
+    def test_highlights_are_on_by_default_and_can_be_disabled(self):
+        self.assertTrue(self.run_cli().call_args.kwargs["highlights"])
+        self.assertFalse(self.run_cli("--no-highlights").call_args.kwargs["highlights"])

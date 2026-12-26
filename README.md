@@ -36,6 +36,8 @@ The default `video-generator.json` supplies the music, title/subtitle defaults, 
 
 Add `--preview` for a fast low-resolution draft (640 px wide, 12 fps), e.g. `python cli.py --media assets --preview`. It writes `preview_<timestamp>.mp4`; run again without `--preview` for the final render.
 
+Video segments are picked by a local highlight scorer (motion, sharpness and audio energy) instead of at random, and each video entry in the saved timeline records its `highlight_score`. Use `--no-highlights` (or `"video_highlights": false`) for random sampling.
+
 Before generating, images are curated locally: blurry shots and near-duplicates (the sharpest of each group is kept) are dropped and reported, and videos are untouched. Use `--no-curate` (or `"curate": false`) to keep everything. `--order date|scene` (or `"media_order"`) arranges images by EXIF capture time or by visual similarity instead of shuffling; the default is `shuffle`.
 
 Available styles distinguish themselves through color, framing, motion, and transitions rather than decorative frame overlays: `cinematic` uses a blurred fill and slow crossfades; `postcard` uses a warm matte and softer movement; `retro-film` applies a restrained warm grade; `beat-pop` uses stronger movement, saturation, and hard cuts. The opening title/subtitle uses a style-colored translucent gradient panel with a clear accent border and wrapped text. For example, `python cli.py --media assets --style retro-film` selects the Retro Film look for one run.

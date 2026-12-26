@@ -77,6 +77,13 @@ def create_parser():
         help="Keep blurry and near-duplicate images",
     )
     parser.add_argument(
+        "--no-highlights",
+        action="store_const",
+        const=False,
+        dest="video_highlights",
+        help="Pick video segments randomly instead of scoring motion, sharpness and audio",
+    )
+    parser.add_argument(
         "--preview",
         action="store_true",
         help="Fast low-resolution, low-fps draft render (explicit --resolution/--fps still apply)",
@@ -97,6 +104,7 @@ def apply_cli_overrides(config, args):
         "style": args.style,
         "curate": args.curate,
         "media_order": args.order,
+        "video_highlights": args.video_highlights,
     }
 
     if args.preview:
@@ -197,6 +205,7 @@ def load_or_generate_timeline(args, config, music_path, output_dir, parser):
         str(music_path),
         output_dir=str(output_dir),
         shuffle=config["media_order"] == "shuffle",
+        highlights=config["video_highlights"],
     )
 
 
