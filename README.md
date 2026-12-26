@@ -81,7 +81,14 @@ audio:
 python cli.py path/to/trip --whole speech.mp4 --keep-audio speech.mp4
 ```
 
-A video without an audio track prints a warning and plays silently. Clip volumes are not normalized yet, so a very quiet recording stays quiet.
+A video without an audio track prints a warning and plays silently.
+
+**Volume matching:** each kept clip sound is measured (integrated loudness, LUFS) and given a fixed gain so it plays about as loud as your music; the music itself is not touched. The boost is capped at 20 dB so a nearly silent recording isn't turned into hiss, and a clip is never raised so far that its peak would clip (about -2 dBFS). The console shows each adjustment, e.g. `🔊 speech.mp4: -31.0 -> -12.5 LUFS (music -12.5)`. To also set an absolute loudness for the music, use `audio.loudness`:
+
+```yaml
+audio:
+  loudness: -16    # target LUFS for the music (and clip sounds follow it); omit or null = leave the music as is
+```
 
 #### Music start point
 

@@ -265,8 +265,8 @@ class CliAudioTests(unittest.TestCase):
             return render_video.call_args.kwargs["audio_fades"]
 
     def test_fade_defaults_and_flag_overrides(self):
-        self.assertEqual(self.fades(), {"fade_in": 0.5, "fade_out": 2.0, "duck": 0.2})
-        self.assertEqual(self.fades("--fade-out", "0"), {"fade_in": 0.5, "fade_out": 0.0, "duck": 0.2})
+        self.assertEqual(self.fades(), {"fade_in": 0.5, "fade_out": 2.0, "duck": 0.2, "loudness": None})
+        self.assertEqual(self.fades("--fade-out", "0"), {"fade_in": 0.5, "fade_out": 0.0, "duck": 0.2, "loudness": None})
         with self.assertRaises(SystemExit):
             self.fades("--fade-in", "-1")
 

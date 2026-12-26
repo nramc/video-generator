@@ -1,7 +1,12 @@
 import numpy as np
+import pyloudnorm
 
 DUCK_RAMP = 0.5  # seconds to lower the music before a clip's sound starts and to raise it after
 CLIP_AUDIO_FADE = 0.1  # avoids clicks where a clip's sound starts and stops
+MAX_BOOST_DB = 20  # a very quiet recording is not turned up further, to keep its noise down
+PEAK_CEILING = 0.8  # about -2 dBFS, leaves room for the ducked music underneath
+ANALYSIS_RATE = 22050
+MIN_SECONDS = 0.5  # shorter audio cannot be measured reliably
 
 
 def merge_intervals(intervals, gap):
@@ -41,3 +46,26 @@ def duck_music(track, intervals, level, ramp=DUCK_RAMP):
         return frame * gain[:, None] if np.ndim(t) else frame * gain
 
     return track.transform(apply)
+
+
+def measure_loudness(audio):
+    """Returns (integrated LUFS, peak) of an audio clip, or None if it is too short or silent."""
+    if audio.duration < MIN_SECONDS:
+        return None
+    samples = audio.to_soundarray(fps=ANALYSIS_RATE)
+    if samples.size == 0:
+        return None
+    peak = float(np.abs(samples).max())
+    lufs = pyloudnorm.Meter(ANALYSIS_RATE).integrated_loudness(samples)
+    if peak <= 0 or not np.isfinite(lufs):
+        return None
+    return float(lufs), peak
+
+
+def gain_to_target(lufs, peak, target_lufs):
+    """
+    Linear gain that brings `lufs` to `target_lufs`: boost capped at MAX_BOOST_DB,
+    never so much that the peak would exceed PEAK_CEILING.
+    """
+    gain = 10 ** (min(target_lufs - lufs, MAX_BOOST_DB) / 20)
+    return min(gain, PEAK_CEILING / peak)

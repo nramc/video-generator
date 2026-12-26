@@ -114,7 +114,7 @@ class LoadConfigTests(unittest.TestCase):
             (root / ".vgen.yml").write_text("audio:\n  fade_out: 4\n", encoding="utf-8")
 
             audio = load_config(default_config_path=default_path, project_dir=root)["audio"]
-            self.assertEqual(audio, {"fade_in": 0.5, "fade_out": 4, "duck": 0.2, "start": "auto"})
+            self.assertEqual(audio, {"fade_in": 0.5, "fade_out": 4, "duck": 0.2, "start": "auto", "loudness": None})
 
             (root / ".vgen.yml").write_text("audio:\n  fade_out: -1\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "audio.fade_out"):
@@ -130,6 +130,14 @@ class LoadConfigTests(unittest.TestCase):
             )
             (root / ".vgen.yml").write_text("audio:\n  start: soon\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "audio.start"):
+                load_config(default_config_path=default_path, project_dir=root)
+
+            (root / ".vgen.yml").write_text("audio:\n  loudness: -16\n", encoding="utf-8")
+            self.assertEqual(
+                load_config(default_config_path=default_path, project_dir=root)["audio"]["loudness"], -16
+            )
+            (root / ".vgen.yml").write_text("audio:\n  loudness: 3\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "audio.loudness"):
                 load_config(default_config_path=default_path, project_dir=root)
 
             (root / ".vgen.yml").write_text("audio:\n  volume: 2\n", encoding="utf-8")

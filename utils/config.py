@@ -24,7 +24,7 @@ DEFAULT_VALUES = {
     "media_order": "shuffle",
     "video_highlights": True,
     "rules": [],
-    "audio": {"fade_in": 0.5, "fade_out": 2.0, "duck": 0.2, "start": "auto"},
+    "audio": {"fade_in": 0.5, "fade_out": 2.0, "duck": 0.2, "start": "auto", "loudness": None},
 }
 CONFIG_KEYS = set(DEFAULT_VALUES)
 PATH_KEYS = {"music", "output_dir"}
@@ -198,7 +198,7 @@ def _validate_curation(config):
         raise ValueError(f"'media_order' must be one of: {', '.join(ORDER_MODES)}")
 
 
-AUDIO_OPTIONS = ("fade_in", "fade_out", "duck", "start")
+AUDIO_OPTIONS = ("fade_in", "fade_out", "duck", "start", "loudness")
 
 
 def _validate_audio(audio):
@@ -211,6 +211,14 @@ def _validate_audio(audio):
         )
     for key, value in audio.items():
         if key == "start" and value == "auto":
+            continue
+        if key == "loudness":
+            if value is not None and (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not -50 <= value <= -5
+            ):
+                raise ValueError("'audio.loudness' must be a target in LUFS between -50 and -5 (e.g. -16), or null")
             continue
         if (
             isinstance(value, bool)

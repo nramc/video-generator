@@ -10,7 +10,12 @@ from moviepy import (
 )
 from moviepy.video.fx import CrossFadeIn
 
-from renderer.audio_mix import CLIP_AUDIO_FADE, duck_music
+from renderer.audio_mix import (
+    CLIP_AUDIO_FADE,
+    duck_music,
+    gain_to_target,
+    measure_loudness,
+)
 from renderer.caption import add_title_overlay
 from renderer.clip_normalizer import fit_size, normalize_clip
 from renderer.image_loader import load_image_clip
@@ -18,7 +23,7 @@ from renderer.journey_end_card import get_end_card
 from renderer.styles import DEFAULT_STYLE
 from utils.focus_detector import detect_focus_point
 from utils.effects_utils import apply_color_grade, ken_burns_effect
-from moviepy.audio.fx import AudioFadeIn, AudioFadeOut
+from moviepy.audio.fx import AudioFadeIn, AudioFadeOut, MultiplyVolume
 
 
 def render_video(
@@ -58,7 +63,7 @@ def render_video(
                     print(f"⚠️ No audio track to keep: {item['file']}")
                 else:
                     # taken before the visual effects below, which do not carry audio over
-                    kept_audio.append((len(clips), clip.audio))
+                    kept_audio.append((len(clips), clip.audio, os.path.basename(item["file"])))
         else:
             continue
 
@@ -88,12 +93,17 @@ def render_video(
 
     composed_video = concatenate_videoclips(clips, method="compose")
     video = add_title_overlay(composed_video, title, subtitle, style=style)
-    clip_sounds = place_clip_audio(kept_audio, clips)
     audio_options = dict(audio_fades or {})
     duck_level = audio_options.pop("duck", DEFAULT_DUCK)
+    loudness = audio_options.pop("loudness", None)
+    music_gain, reference_lufs = plan_music_level(
+        music_path, music_start, video.duration, loudness, needed=bool(kept_audio)
+    )
+    clip_sounds = place_clip_audio(kept_audio, clips, reference_lufs)
     audio = get_audio_clip(
         music_path,
         video.duration,
+        music_gain=music_gain,
         music_start=music_start,
         duck_intervals=[(sound.start, sound.end) for sound in clip_sounds],
         duck_level=duck_level,
@@ -155,6 +165,7 @@ def get_audio_clip(
     duck_intervals=(),
     duck_level=DEFAULT_DUCK,
     music_start=0.0,
+    music_gain=1.0,
 ):
     """
     Fits the music to the video: trims it, or loops it with a crossfade at each
@@ -169,6 +180,8 @@ def get_audio_clip(
     else:
         track = loop_with_crossfade(audio, target_duration)
 
+    if music_gain != 1.0:
+        track = track.with_effects([MultiplyVolume(music_gain)])
     track = duck_music(track, list(duck_intervals), duck_level)
 
     # Both fades together may not exceed the video length.
@@ -182,21 +195,59 @@ def get_audio_clip(
     return track.with_effects(effects) if effects else track
 
 
-def place_clip_audio(kept_audio, clips):
-    """Positions each kept clip sound where its clip plays in the concatenated video."""
+def plan_music_level(music_path, music_start, duration, target_lufs, needed):
+    """
+    Returns (gain for the music, loudness clip sounds should match).
+    The music stays untouched unless a target loudness is set; it is only
+    measured when it is the reference for kept clip sounds or has a target.
+    """
+    if target_lufs is None and not needed:
+        return 1.0, None
+
+    track = AudioFileClip(music_path)
+    start = music_start if 0 < music_start < track.duration else 0
+    end = min(track.duration, start + duration)
+    measured = measure_loudness(track.subclipped(start, end))
+    if measured is None:
+        print("⚠️ Could not measure the music loudness; clip sounds are not matched")
+        return 1.0, None
+
+    lufs, peak = measured
+    if target_lufs is None:
+        return 1.0, lufs
+
+    gain = gain_to_target(lufs, peak, target_lufs)
+    print(f"🔊 Music: {lufs:.1f} -> {lufs + 20 * math.log10(gain):.1f} LUFS (target {target_lufs:.1f})")
+    return gain, target_lufs
+
+
+def place_clip_audio(kept_audio, clips, reference_lufs=None):
+    """
+    Positions each kept clip sound where its clip plays in the concatenated video,
+    matched to `reference_lufs` when given.
+    """
     starts, position = [], 0.0
     for clip in clips:
         starts.append(position)
         position += clip.duration
 
     sounds = []
-    for index, audio in kept_audio:
+    for index, audio, name in kept_audio:
         length = min(audio.duration, clips[index].duration)
+        sound = audio.subclipped(0, length)
+
+        effects = []
+        measured = measure_loudness(sound) if reference_lufs is not None else None
+        if measured is not None:
+            lufs, peak = measured
+            gain = gain_to_target(lufs, peak, reference_lufs)
+            result = lufs + 20 * math.log10(gain)
+            print(f"🔊 {name}: {lufs:.1f} -> {result:.1f} LUFS (music {reference_lufs:.1f})")
+            effects.append(MultiplyVolume(gain))
+
         fade = min(CLIP_AUDIO_FADE, length / 2)
-        sound = audio.subclipped(0, length).with_effects(
-            [AudioFadeIn(fade), AudioFadeOut(fade)]
-        )
-        sounds.append(sound.with_start(starts[index]))
+        effects += [AudioFadeIn(fade), AudioFadeOut(fade)]
+        sounds.append(sound.with_effects(effects).with_start(starts[index]))
     return sounds
 
 

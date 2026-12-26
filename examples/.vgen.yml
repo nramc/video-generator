@@ -15,6 +15,7 @@ audio:
   start: auto                # auto = skip leading silence, start on a beat | seconds to skip, then snap to a beat | 0 = from the track start
   fade_in: 0.5               # seconds; 0 = off
   fade_out: 2.0              # seconds; 0 = off. Short music also loops with a crossfade.
+  loudness: null             # target LUFS for the music, e.g. -16 (clip sounds follow it); null = music untouched, clips match it
   duck: 0.2                  # music volume while a keep_audio clip plays: 0 (silent) to 1 (unchanged)
 
 # --- Output -----------------------------------------------------------------
